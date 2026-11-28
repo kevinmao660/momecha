@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""(AC-study copy) Render a Scrapline mech spec (JSON) to pixel sprites: python3 mech.py spec.json outdir"""
+"""Render a momecha mech spec (JSON) to pixel sprites.
+usage: python3 mech3.py spec.json outdir [main|clay|clay1|tN]   (default: main)"""
 import sys,os,json;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import r3d
 from r3d import *
@@ -99,13 +100,12 @@ def clay(S,yaw,W=200,H=190,scale=2.4,ox=None,oy=None,pitch=12):
     v=0.06+0.75*n(res['diff'])*(.45+.55*n(res['ao']))+.12*n(res['ao'])+.45*n(res['rim'])+.5*n(res['spec'])
     img=np.clip(v[...,None]*tint,0,1)*255
     img[~res['hit']]=(34,38,48)
-    from PIL import Image as I
-    return I.fromarray(img.astype(np.uint8)).resize((W*2,H*2),I.BILINEAR) if False else I.fromarray(img.astype(np.uint8)).resize((W,H),I.LANCZOS)
+    return Image.fromarray(img.astype(np.uint8)).resize((W,H),Image.LANCZOS)   # render is 2x supersampled
 
 if __name__=='__main__':
     S=json.load(open(sys.argv[1]));out=sys.argv[2];os.makedirs(out,exist_ok=True)
-    what=sys.argv[3] if len(sys.argv)>3 else 'all'
-    if what in('all','main'):sprite(S,S.get('yaw',50),W=S.get('W',73)).save(f'{out}/main.png')
+    what=sys.argv[3] if len(sys.argv)>3 else 'main'
+    if what in('main','all'):sprite(S,S.get('yaw',50),W=S.get('W',73)).save(f'{out}/main.png')
     if what=='clay1':clay(S,S.get('yaw',30),W=300,H=290,scale=3.6).save(f'{out}/clay0.png')
     if what=='clay':
         for k,yw in enumerate(S.get('clayYaws',[S.get('yaw',30),40,90])):clay(S,yw,W=300,H=290,scale=3.6).save(f'{out}/clay{k}.png')

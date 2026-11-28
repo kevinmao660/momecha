@@ -1,4 +1,4 @@
-# ===== Scrapline mech kit v2: posable hull + swappable, detailed part slots =====
+# ===== momecha mech kit v2: posable hull + swappable part slots (specs with "slots"); kit3 reuses its weapons =====
 _build_v1=build
 def vent(c,R,w,h,n=3,d=.5,mat='J'):
     """recessed dark vent with n horizontal ribs; R orients it, local z = outward"""

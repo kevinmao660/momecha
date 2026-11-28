@@ -1,4 +1,5 @@
-# Scrapline mech kit: parts are functions of a spec. Roles: A armour, J limbs, F frame, W weapon, N accent, V void, gE eye glow, gL light glow
+# momecha mech kit v1 (base layer): shared helpers (grp, V3, ik2, xform) + the first part set. kit2/kit3 build on it.
+# Parts are functions of a spec. Roles: A armour, J limbs, F frame, W weapon, N accent, V void, gE eye glow, gL light glow
 import numpy as _n
 G='x'
 def grp(g):

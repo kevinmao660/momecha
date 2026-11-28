@@ -1,4 +1,4 @@
-# ===== AC-study kit (v3): faceted shells over a dark inner frame =====
+# ===== momecha mech kit v3 (current; specs with "ac"): faceted shells over a dark inner frame =====
 # Structural rules (see study page): thin faceted plates with ridges and chamfers, tapered to points;
 # armour shells sit on a visible dark frame (drums, pistons, struts); plates stack in shingle order.
 import itertools as _it
@@ -203,8 +203,8 @@ def headac_hawk(S,hy):
     for sd in(-1,1):
         grp('cheek%d'%sd);plate(P(2.3*sd,-.6,1.2),_orient(V3(.25*sd,.15,-1),V3(sd,-.3,.2)),[(-.9,-1.6),(.9,-1.6),(0,4.2)],.22,'J',bev=.18,ridge=14)
     grp('crest');plate(P(0,2.6,-2),_orient(V3(0,.55,-1),V3(1,0,0)),[(-.7,-1.5),(.7,-1.5),(.3,2),(0,4.5),(-.3,2)],.22,'J',bev=.15,ridge=10)
-def headac_raptor(S,hy):
-    """raptor head: narrow hooked beak, twin swept crest blades, chin spike, paired slanted slit sensors"""
+def headac_raptor_v1(S,hy):
+    """raptor head (v1, kept for comparison): narrow hooked beak, twin swept crest blades, chin spike, paired slanted slit sensors"""
     k=S.get('headScale',1.);y=hy+22.2-S.get('headDrop',0);P=lambda x,yy,z:V3(x*k,y+yy*k,z*k+.8)
     grp('neck');strut(V3(0,y-6,0),V3(0,y-1,1.4),1.3)
     grp('head');hullp([P(-1.9,1,-2.4),P(1.9,1,-2.4),P(0,2.2,-.4),P(-2.1,.3,1),P(2.1,.3,1),P(-1.1,.7,3.6),P(1.1,.7,3.6),
@@ -216,6 +216,24 @@ def headac_raptor(S,hy):
         cbox(P(.62*sd,-.95,3.75),(.5*k,.1*k,.1*k),'gE',rotm(0,0,D(-28*sd)),ch=.04)
         cbox(P(.5*sd,-1.55,3.5),(.28*k,.09*k,.09*k),'gE',rotm(0,0,D(-28*sd)),ch=.04)
     for sd in(-1,1):
+        grp('crest%d'%sd);plate(P(.9*sd,2.0,-1.4),_orient(V3(.3*sd,.5,-1),V3(sd,.4,0)),[(-.6,-1.4),(.6,-1.4),(.2,2.4),(0,5),(-.2,2.4)],.2,'J',bev=.15,ridge=12)
+def headac_raptor(S,hy):
+    """raptor head v2: hooked-beak helmet with a crimson keel stripe along the top, a dark visor band with ONE bright
+    slit, dark cheek guards and a collar that frame the cream helmet against the shoulders, twin swept crest blades.
+    Built for a top-down camera at ~6 px wide: detail is colour contrast on the top and sides, not fine geometry."""
+    k=S.get('headScale',1.);y=hy+22.2-S.get('headDrop',0);P=lambda x,yy,z:V3(x*k,y+yy*k,z*k+.8)
+    grp('neck');strut(V3(0,y-6,0),V3(0,y-1,1.4),1.3)
+    grp('collar');hullp([P(sx*1.7,-1.5,-2.0) for sx in(-1,1)]+[P(sx*2.0,-1.0,.4) for sx in(-1,1)]+[P(sx*1.3,-2.6,-1.4) for sx in(-1,1)]+[P(sx*1.5,-2.3,.8) for sx in(-1,1)],'F')
+    hm=S.get('helmet','A')   # helmet role; a dark helmet with a cream beak stands out against cream shoulders
+    grp('head');hullp([P(-1.9,1,-2.4),P(1.9,1,-2.4),P(0,2.2,-.4),P(-2.1,.3,1),P(2.1,.3,1),P(-1.1,.7,3.6),P(1.1,.7,3.6),
+        P(-.9,-.6,4.2),P(.9,-.6,4.2),P(-1.8,-.7,-1.6),P(1.8,-.7,-1.6)],hm)
+    grp('beak');hullp([P(-1.1,.7,3.4),P(1.1,.7,3.4),P(-.95,-.6,4.0),P(.95,-.6,4.0),P(0,-1.3,6.4),P(0,.1,5.6),P(0,.9,3.0)],'A')
+    grp('keel');ctube(P(0,2.32,-1.6),P(0,.42,5.0),(.42*k,.16*k),'T',ch=.12)
+    grp('face');hullp([P(-1.3,-.5,.8),P(1.3,-.5,.8),P(-1,-.7,3.7),P(1,-.7,3.7),P(-1.1,-1.9,.6),P(1.1,-1.9,.6),P(0,-2.2,3.2)],'V')
+    grp('chin');plate(P(0,-2.2,2.2),_orient(V3(0,-.5,1),V3(0,-1,-.4)),[(-.6,-1),(.6,-1),(0,2.4)],.25,'J',bev=.15,ridge=16)
+    grp('sens');cbox(P(0,-1.0,3.62),(1.05*k,.15*k,.16*k),'gE',ch=.05)          # one straight slit across the visor
+    for sd in(-1,1):
+        grp('cheek%d'%sd);plate(P(1.95*sd,-.55,1.5),_orient(V3(.12*sd,.18,1),V3(sd,-.25,0)),[(-.9,-2.6),(.9,-2.6),(.7,1.8),(0,3.0),(-.7,1.8)],.22,'J',bev=.16,ridge=12)
         grp('crest%d'%sd);plate(P(.9*sd,2.0,-1.4),_orient(V3(.3*sd,.5,-1),V3(sd,.4,0)),[(-.6,-1.4),(.6,-1.4),(.2,2.4),(0,5),(-.2,2.4)],.2,'J',bev=.15,ridge=12)
 # ================= ARMS (shoulder unit + arm) =================
 def armac_kite(S,A):
@@ -274,7 +292,7 @@ def backac_pods(S,hy):
             for j in(-1,1):cbox(c+R[:,2]*2.9+R[:,1]*(1+j*1.2)+R[:,0]*i*1.6,(.55,.45,.3),'N',R,ch=.15)
         grp('podT%d'%sd);cbox(c+R[:,0]*3.5*sd,(.3,2.2,1.6),'T',R,ch=.15)
 SLOTS3=dict(legs=dict(mid=legac_mid,heavy=legac_heavy,rj=legac_rj),core=dict(layer=coreac_layer,heavy=coreac_heavy),
- head=dict(blade=headac_blade,hood=headac_hood,hawk=headac_hawk,raptor=headac_raptor),arms=dict(kite=armac_kite,heavy=armac_heavy),
+ head=dict(blade=headac_blade,hood=headac_hood,hawk=headac_hawk,raptor=headac_raptor,raptor_v1=headac_raptor_v1),arms=dict(kite=armac_kite,heavy=armac_heavy),
  back=dict(pylons=backac_pylons,pods=backac_pods,none=lambda S,hy:None),weapon=SLOTS['weapon'])
 def build_ac(S):
     PR.clear();P=S['pose'];hy=P['hipY'];L1,L2=P.get('thigh',15),P.get('shin',14);sl=S['ac']
