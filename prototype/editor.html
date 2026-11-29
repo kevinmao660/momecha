@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>momecha · mech editor</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#0a1518;color:#cfe2de;font:13px/1.4 system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid #1f3c40;flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:600}h1 span{color:#7fa7a1;font-weight:400;font-size:12px;margin-left:6px}
+button,select{background:#14292d;color:#e6ede8;border:1px solid #2c4a4f;border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{background:#1c363b}button:disabled{opacity:.4;cursor:default}
+button.primary{background:#b8521d;border-color:#d36a2e;color:#fff}button.primary:hover{background:#cc5f24}
+.tabs{display:flex;border:1px solid #2c4a4f;border-radius:6px;overflow:hidden}.tabs button{border:0;border-radius:0;padding:6px 14px}.tabs button.on{background:#2c5a60;color:#fff}
+#status{color:#9fc2bd;margin-left:auto}#status.dirty{color:#ffb26b}#status.err{color:#ff8a7a}
+main{flex:1;display:grid;grid-template-columns:minmax(420px,680px) 220px minmax(300px,1fr);gap:16px;padding:12px 16px;min-height:0}
+.view{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.help{color:#9fc2bd;margin:0}.help b{color:#e8f6ff;font-weight:600}
+.stage{position:relative;aspect-ratio:1;background:#2a3c40;border-radius:6px;overflow:hidden;flex:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#ghost{opacity:.28}
+#ov{cursor:grab;touch-action:none}#ov.part{cursor:pointer}#ov.dragging{cursor:grabbing}
+#strip{width:100%;image-rendering:pixelated;background:#2a3c40;border-radius:6px}
+.small{display:flex;gap:10px;align-items:center;color:#7fa7a1}.small canvas{background:#2a3c40;border-radius:3px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row input[type=range]{flex:1;min-width:100px}
+.col{overflow:auto;min-height:0}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#7fa7a1;margin:14px 0 6px}h3:first-child{margin-top:0}
+.slot{display:block;width:100%;text-align:left;margin:0 0 4px;padding:5px 8px}.slot.on{background:#24474d;border-color:#4f8a91}.slot .d{color:#ffb26b;margin-left:4px}
+.grid3{display:grid;grid-template-columns:auto repeat(3,1fr);gap:4px;align-items:center}.grid3 .slot{margin:0;text-align:center;padding:5px 2px}.grid3 small{color:#7fa7a1;font-size:11px}
+.note{color:#7fa7a1;font-size:12px;margin:5px 0 0}
+.card{border:1px solid #1f3c40;border-radius:6px;padding:10px 12px;margin-bottom:10px}
+.sel{font-size:15px;font-weight:600;color:#e8f6ff;margin-bottom:6px}.sel small{display:block;font-weight:400;color:#7fa7a1;font-size:12px}
+.ctl{display:grid;grid-template-columns:118px 1fr 58px;gap:8px;align-items:center;margin:5px 0}
+.ctl input[type=number]{width:58px;background:#0f2226;color:#e8f6ff;border:1px solid #2c4a4f;border-radius:4px;padding:2px 4px;font:inherit;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+label.chk{display:flex;gap:6px;align-items:center;margin:4px 0}
+.tree button{display:block;width:100%;text-align:left;border:0;background:none;padding:3px 6px;border-radius:4px;color:#cfe2de}
+.tree button:hover{background:#14292d}.tree button.on{background:#2c5a60;color:#fff}.tree .grp{color:#7fa7a1;font-size:11px;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.06em}
+kbd{background:#14292d;border:1px solid #2c4a4f;border-radius:3px;padding:0 4px;font-size:11px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head><body>
+<header>
+  <h1>Mech editor <span id="ver"></span></h1>
+  <div class="tabs"><button data-mode="pose" class="on">Pose</button><button data-mode="prop">Proportions</button></div>
+  <button id="undo" title="Cmd+Z">Undo</button><button id="redo" title="Cmd+Shift+Z">Redo</button>
+  <button id="save" class="primary">Save to game</button>
+  <span id="status">loading…</span>
+</header>
+<main>
+  <section class="view">
+    <p class="help" id="help"></p>
+    <div class="stage" id="stage"><canvas id="ghost"></canvas><canvas id="live"></canvas><canvas id="ov"></canvas></div>
+    <div class="row"><span>Zoom</span><button id="zOut" title="zoom out (-)">−</button><output id="zv">100%</output><button id="zIn" title="zoom in (=)">+</button><button id="zFit" title="fit (0)">Fit</button><button id="zFocus" title="zoom to the selected joint (F)">Focus selected</button></div>
+    <div class="row"><span>Facing</span><input type="range" id="yaw" min="0" max="359" value="20"><output id="yawv"></output>
+      <label class="chk"><input type="checkbox" id="snap"> snap to 8</label><label class="chk"><input type="checkbox" id="play"> play idle loop</label></div>
+    <div class="row"><span>View</span><select id="detail"><option value="1">game pixels</option><option value="2">2× detail</option><option value="3" selected>3× detail</option></select>
+      <select id="ghostSel"><option value="">no comparison</option></select><select id="head"></select><select id="weapon"></select></div>
+    <canvas id="strip" width="960" height="120"></canvas>
+    <div class="small"><canvas id="one" width="120" height="120"></canvas><span>actual size in game</span></div>
+  </section>
+  <section class="col" id="slots"></section>
+  <section class="col" id="inspector"></section>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import {createLiveMech} from './live3d.js';
+import {LIMITS,LENGTHS,ballRot,fromEuler,deriveSheet,MOVE} from './rig.js';
+const VERSION='editor-1.2';
+const $=id=>document.getElementById(id);$('ver').textContent=VERSION;
+const status=(t,c='')=>{$('status').textContent=t;$('status').className=c};
+addEventListener('error',e=>status(e.message,'err'));addEventListener('unhandledrejection',e=>status(String(e.reason),'err'));
+
+// ---------- renderers: game pixels for the previews, a denser one for the big view; all share one pose file ----------
+const live=await createLiveMech();
+const {W,H,meta,data,poses,POSE_NAMES}=live;
+const bigs={};let big=live;
+async function setDetail(k){const v=big.getView();if(!bigs[k])bigs[k]=await createLiveMech({detail:k,data});big=bigs[k];big.setView(v.zoom,v.panX,v.panY);updateZoom();
+  const c=big.canvas;c.id='live';$('live').replaceWith(c);$('ghost').width=$('ghost').height=big.W;renderInspector()}
+let cur=0,mode='pose',sel=null,mirror=true,plant=true;
+const skel=()=>big.skel;                                   // rig: fk / ik / limits / bake (all renderers share its lengths)
+
+// ---------- the skeleton: every joint you can pose, its angles and limits, and the pieces it moves ----------
+const D=Math.PI/180,V=(x,y,z)=>new THREE.Vector3(x,y,z),r1=x=>Math.round(x*10)/10;
+const NAME={R:'Right',L:'Left'},SD={R:-1,L:1},other=k=>k==='R'?'L':'R';
+const f=(label,lim,get,set,step=1)=>({label,lo:lim[0],hi:lim[1],step,get,set});
+const JOINTS=[
+  {id:'body',label:'Body',hint:'height and facing',pieces:[],fields:[f('Height',LIMITS.height,A=>A.height,(A,v)=>{A.height=v},.1),f('Facing',LIMITS.yaw,A=>A.yaw,(A,v)=>{A.yaw=v})]},
+  {id:'waist',label:'Waist',hint:'leans and turns the whole upper body',pieces:['upper'],fields:['Lean (fwd +)','Twist','Roll'].map((l,i)=>f(l,LIMITS.waist[i],A=>A.waist[i],(A,v)=>{A.waist[i]=v}))},
+  {id:'neck',label:'Head',hint:'turns and tilts the head',pieces:['head'],fields:['Turn (left +)','Tilt (down +)'].map((l,i)=>f(l,LIMITS.neck[i],A=>A.neck[i],(A,v)=>{A.neck[i]=v}))}];
+for(const k of['R','L']){const sd=SD[k],N=NAME[k],toeName=k==='R'?['outer','middle','inner']:['inner','middle','outer'];
+  JOINTS.push(
+    {id:'shoulder.'+k,side:k,limb:'arms',label:N+' shoulder',hint:'swings the whole arm',pieces:[`arm${sd}/ua`],fields:['Swing (fwd +)','Raise (out +)','Turn (out +)'].map((l,i)=>f(l,LIMITS.shoulder[i],A=>A.arms[k].shoulder[i],(A,v)=>{A.arms[k].shoulder[i]=v}))},
+    {id:'elbow.'+k,side:k,limb:'arms',label:N+' elbow',hint:'bends the forearm',pieces:[`arm${sd}/fa`],fields:[f('Bend (+ folds)',LIMITS.elbow,A=>A.arms[k].elbow,(A,v)=>{A.arms[k].elbow=v})]},
+    {id:'wrist.'+k,side:k,limb:'arms',label:N+' wrist'+(k==='R'?' & rifle':''),hint:k==='R'?'turns the hand; the rifle is held in it':'turns the hand',pieces:[`arm${sd}/hand`,...(k==='R'?['weapon']:[])],fields:['Bend','Turn'].map((l,i)=>f(l,LIMITS.wrist[i],A=>A.arms[k].wrist[i],(A,v)=>{A.arms[k].wrist[i]=v}))},
+    {id:'hip.'+k,side:k,limb:'legs',label:N+' hip',hint:'swings the whole leg',pieces:[`leg${sd}/thigh`],fields:['Swing (fwd +)','Spread (out +)','Turn (out +)'].map((l,i)=>f(l,LIMITS.hip[i],A=>A.legs[k].hip[i],(A,v)=>{A.legs[k].hip[i]=v}))},
+    {id:'knee.'+k,side:k,limb:'legs',label:N+' knee',hint:'bends the shin',pieces:[`leg${sd}/shin`],fields:[f('Bend (+ folds)',LIMITS.knee,A=>A.legs[k].knee,(A,v)=>{A.legs[k].knee=v})]},
+    {id:'hock.'+k,side:k,limb:'legs',label:N+' hock',hint:'the backward ankle joint',pieces:[`leg${sd}/meta`],fields:[f('Bend (+ folds)',LIMITS.hock,A=>A.legs[k].hock,(A,v)=>{A.legs[k].hock=v})]},
+    {id:'foot.'+k,side:k,limb:'legs',label:N+' foot',hint:'stays level unless tilted',pieces:[`leg${sd}/foot`],fields:['Tilt (toes up +)','Turn (out +)'].map((l,i)=>f(l,LIMITS.foot[i],A=>A.legs[k].foot[i],(A,v)=>{A.legs[k].foot[i]=v}))},
+    ...[0,1,2].map(i=>({id:`toe${i}.${k}`,side:k,limb:'legs',label:`${N} ${toeName[i]} toe`,hint:'',pieces:[`leg${sd}/toe${i}`],
+      fields:['Turn','Curl (down +)'].map((l,j)=>f(l,LIMITS.toe[j],A=>A.legs[k].toes[i][j],(A,v)=>{A.legs[k].toes[i][j]=v}))})))}
+const JMAP=Object.fromEntries(JOINTS.map(j=>[j.id,j]));
+const PIECE2JOINT={};for(const j of JOINTS)for(const p of j.pieces)PIECE2JOINT[p]=j.id;
+const jointOfPiece=p=>p?PIECE2JOINT[p]||(p.startsWith('head/')?'neck':p.startsWith('weapon/')?'wrist.R':null):null;
+// proportions: which bone a piece belongs to
+const BONE_OF={thigh:'thigh',shin:'shin',meta:'meta',foot:'meta',toe0:'meta',toe1:'meta',toe2:'meta',ua:'upperArm',fa:'forearm',hand:'forearm'};
+const BONE_LABEL={thigh:'Thigh',shin:'Shin',meta:'Foot bone',upperArm:'Upper arm',forearm:'Forearm'};
+const boneOfPiece=p=>p&&/^(leg|arm)-?1\//.test(p)?BONE_OF[p.split('/')[1]]||null:null;
+const bonePieces=b=>Object.keys(meta.pieces).filter(p=>boneOfPiece(p)===b);
+
+// ---------- history (undo / redo) and saved state ----------
+const snap=()=>JSON.stringify({p:poses,l:data.rig.lengths});
+let saved=snap(),undo=[],redo=[];
+function checkpoint(){undo.push(snap());if(undo.length>300)undo.shift();redo=[]}
+function restore(s){const o=JSON.parse(s);poses.splice(0,poses.length,...o.p);Object.assign(data.rig.lengths,o.l);changed()}
+const savedObj=()=>JSON.parse(saved);
+const dirtySlot=i=>JSON.stringify(poses[i])!==JSON.stringify(savedObj().p[i]);
+const dirtyLengths=()=>JSON.stringify(data.rig.lengths)!==JSON.stringify(savedObj().l);
+
+// ---------- editing ----------
+function edit(fn,j){const A=poses[cur];fn(A);skel().clampAngles(A);
+  if(mirror&&j&&j.side)A[j.limb][other(j.side)]=structuredClone(A[j.limb][j.side]);   // equal angles are mirror images
+  changed()}
+function changed(){deriveSheet(poses);stripDue=true;renderInspector();markSlots()}   // in-between speeds follow idle + moving
+
+// ---------- states ----------
+const NOTES={idle:'Standing still: the game loops 1→2→3→4, blending between them.',move:'Boosting along the ground or flying. As it speeds up the game blends from idle into this pose: the torso and arms lead, the legs follow.',
+  brake:'Letting go at speed: brake, or hard brake above ~270 km/h.'};
+const KEYS=[0,1,2,3,MOVE,14,15];
+const slotBtn=(i,label)=>`<button class="slot" data-i="${i}">${label}<span class="d"></span></button>`;
+$('slots').innerHTML=`<h3>Idle</h3>${[0,1,2,3].map(i=>slotBtn(i,`breathing ${i+1}`)).join('')}<p class="note">${NOTES.idle}</p>
+  <h3>Moving</h3>${slotBtn(MOVE,'moving (ground and air)')}<p class="note">${NOTES.move}</p>
+  <h3>Braking</h3>${slotBtn(14,'brake')}${slotBtn(15,'brake hard')}<p class="note">${NOTES.brake}</p>
+  <h3>Copy into this state</h3><div class="row"><select id="copyFrom"></select><button id="copy">Copy</button></div>`;
+for(const b of document.querySelectorAll('.slot'))b.onclick=()=>{cur=+b.dataset.i;changed()};
+for(const i of KEYS){$('copyFrom').add(new Option(POSE_NAMES[i],i));$('ghostSel').add(new Option('compare with '+POSE_NAMES[i],i))}
+function markSlots(){let any=dirtyLengths();for(const b of document.querySelectorAll('.slot')){const i=+b.dataset.i,d=dirtySlot(i);any||=d;
+  b.classList.toggle('on',i===cur);b.querySelector('.d').textContent=d?'●':''}
+  $('undo').disabled=!undo.length;$('redo').disabled=!redo.length;if(any)status('Unsaved changes','dirty');else if($('status').className==='dirty')status('No unsaved changes')}
+
+// ---------- inspector ----------
+const fmt=(v,step)=>step<1?(+v).toFixed(step<.1?2:1):Math.round(v);
+function slider(field,get,onInput){const row=document.createElement('div');row.className='ctl';
+  row.innerHTML=`<label>${field.label}</label><input type="range" min="${field.lo}" max="${field.hi}" step="${field.step}"><input type="number" step="${field.step}" min="${field.lo}" max="${field.hi}">`;
+  const[r,n]=row.querySelectorAll('input');r.value=get();n.value=fmt(get(),field.step);
+  r.addEventListener('pointerdown',checkpoint);n.addEventListener('focus',checkpoint);
+  r.addEventListener('input',()=>{n.value=fmt(r.value,field.step);onInput(+r.value)});n.addEventListener('change',()=>{r.value=n.value;onInput(+n.value)});
+  return row}
+const GROUPS=[['Body',['body','waist','neck']],['Right arm',['shoulder.R','elbow.R','wrist.R']],['Left arm',['shoulder.L','elbow.L','wrist.L']],
+  ['Right leg',['hip.R','knee.R','hock.R','foot.R','toe0.R','toe1.R','toe2.R']],['Left leg',['hip.L','knee.L','hock.L','foot.L','toe0.L','toe1.L','toe2.L']]];
+function renderInspector(){const ins=$('inspector');if(!ins)return;ins.innerHTML='';
+  if(mode==='pose'){
+    const c=document.createElement('div');c.className='card';
+    if(!sel){c.innerHTML='<div class="sel">Nothing selected<small>Click a part of the robot (or a joint in the skeleton list). Drag it to rotate its joint, or use the controls that appear here. Drag the ring on a hand or foot to place it directly.</small></div>'}
+    else{const j=JMAP[sel];c.innerHTML=`<div class="sel">${j.label}<small>${j.hint||''}</small></div>`;
+      for(const fl of j.fields)c.appendChild(slider(fl,()=>fl.get(poses[cur]),v=>edit(A=>fl.set(A,v),j)));
+      const b=document.createElement('div');b.className='btns';
+      b.innerHTML=`<button id="jReset">Reset joint</button>${j.side?`<button id="jMirror">Copy to ${NAME[other(j.side)].toLowerCase()} side</button>`:''}`;c.appendChild(b)}
+    ins.appendChild(c);
+    if(sel){$('jReset').onclick=()=>{checkpoint();edit(A=>{for(const fl of JMAP[sel].fields)fl.set(A,fl.label==='Height'?meta.refPose.hipY:0)},JMAP[sel])};
+      const m=$('jMirror');if(m)m.onclick=()=>{checkpoint();const j=JMAP[sel],A=poses[cur],oj=JMAP[j.id.replace(/\.(R|L)$/,'.'+other(j.side))];
+        j.fields.forEach((fl,i)=>oj.fields[i].set(A,fl.get(A)));changed()}}
+    const o=document.createElement('div');o.className='card';
+    o.innerHTML=`<label class="chk"><input type="checkbox" id="optMirror" ${mirror?'checked':''}> Mirror edits to the other side <kbd>M</kbd></label>
+      <label class="chk"><input type="checkbox" id="optPlant" ${plant?'checked':''}> Keep feet planted when changing height</label>`;
+    ins.appendChild(o);$('optMirror').onchange=e=>{mirror=e.target.checked};$('optPlant').onchange=e=>{plant=e.target.checked};
+    const t=document.createElement('div');t.className='card tree';t.innerHTML='<h3>Skeleton</h3>';
+    for(const[g,ids]of GROUPS){const h=document.createElement('div');h.className='grp';h.textContent=g;t.appendChild(h);
+      for(const id of ids){const b=document.createElement('button');b.textContent=JMAP[id].label;b.className=id===sel?'on':'';b.onclick=()=>select(id);t.appendChild(b)}}
+    ins.appendChild(t)}
+  else{
+    const c=document.createElement('div');c.className='card';
+    c.innerHTML='<div class="sel">Proportions<small>Bone lengths belong to the mech\'s build: they apply to every state, and both sides stay equal. Click a limb on the robot or a name below.</small></div>';
+    for(const b of LENGTHS){const row=slider({label:BONE_LABEL[b],lo:.6,hi:1.6,step:.01},()=>data.rig.lengths[b]??1,v=>{data.rig.lengths[b]=v;stripDue=true;markSlots()});
+      if(b===sel)row.style.background='#183236';const lb=row.querySelector('label');lb.style.cursor='pointer';lb.onclick=()=>select(b);c.appendChild(row)}
+    const btn=document.createElement('div');btn.className='btns';btn.innerHTML='<button id="lenReset">Reset all lengths</button>';c.appendChild(btn);ins.appendChild(c);
+    $('lenReset').onclick=()=>{checkpoint();for(const b of LENGTHS)data.rig.lengths[b]=1;changed()};
+    const n=document.createElement('p');n.className='note';n.textContent='The live view stretches the parts to preview a length; the sprite sheet rebuilds them at the new length when it is re-rendered.';ins.appendChild(n)}
+  big.highlight(sel?(mode==='pose'?JMAP[sel].pieces:bonePieces(sel)):[])}
+function select(id){sel=id;renderInspector()}
+function setMode(m){mode=m;sel=null;for(const b of document.querySelectorAll('.tabs button'))b.classList.toggle('on',b.dataset.mode===m);
+  $('help').innerHTML=m==='pose'?'<b>Click a part</b> to select its joint and <b>drag it</b> to rotate (Shift+drag twists hips and shoulders). <b>Drag a ring</b> on a hand or foot to place it: feet slide on the ground, Shift lifts. <b>Drag empty space</b> to turn the view. <b>Scroll</b> or pinch to zoom, <b>right-drag</b> or Space+drag to pan, <b>double-click</b> a part to zoom in on it. <kbd>←→↑↓</kbd> nudge, <kbd>Esc</kbd> deselects.'
+    :'<b>Click a limb</b> to pick its bone, then set its length. <b>Drag empty space</b> to turn the view; scroll to zoom, right-drag to pan.';renderInspector()}
+for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>setMode(b.dataset.mode);
+$('undo').onclick=()=>{if(undo.length){redo.push(snap());restore(undo.pop())}};
+$('redo').onclick=()=>{if(redo.length){undo.push(snap());restore(redo.pop())}};
+$('copy').onclick=()=>{const i=+$('copyFrom').value;if(i!==cur){checkpoint();poses[cur]=structuredClone(poses[i]);changed()}};
+
+// ---------- drawing ----------
+for(const h of meta.heads)$('head').add(new Option('head: '+h,h,h===meta.default.head,h===meta.default.head));
+for(const w of meta.weapons)$('weapon').add(new Option('weapon: '+w,w,w===meta.default.weapon,w===meta.default.weapon));
+const strip=$('strip').getContext('2d'),one=$('one').getContext('2d');
+let stripDue=true,t0=performance.now();
+const viewYaw=()=>{let y=+$('yaw').value;if($('snap').checked)y=Math.round(y/45)*45%360;return y};
+const shown=()=>{if(!$('play').checked)return poses[cur];const ph=(performance.now()-t0)/1000*3.2,i=Math.floor(ph)%4;return live.lerpPose(poses[i],poses[(i+1)%4],ph-Math.floor(ph))};
+const viewOn=(m,yaw,A)=>{m.pose(yaw+(A.yaw||0),A,$('head').value,$('weapon').value);m.render()};
+function draw(){const yaw=viewYaw();$('yawv').textContent=yaw+'°';const A=shown();
+  if(stripDue){strip.clearRect(0,0,8*W,H);for(let d=0;d<8;d++){viewOn(live,d*45,A);strip.drawImage(live.canvas,d*W,0)}stripDue=false}
+  viewOn(live,yaw,A);one.clearRect(0,0,W,H);one.drawImage(live.canvas,0,0);
+  const gc=$('ghost').getContext('2d');gc.clearRect(0,0,big.W,big.H);const g=$('ghostSel').value;
+  if(g!==''&&+g!==cur){viewOn(big,yaw,poses[+g]);gc.drawImage(big.canvas,0,0)}
+  viewOn(big,yaw,A)}
+for(const id of['head','weapon','play'])$(id).addEventListener('input',()=>{stripDue=true});
+
+// ---------- overlay: ground grid, bones, joint pivots, IK rings ----------
+const ov=$('ov'),oc=ov.getContext('2d');
+function ovSize(){const r=ov.getBoundingClientRect(),dpr=devicePixelRatio||1;if(ov.width!==Math.round(r.width*dpr)){ov.width=Math.round(r.width*dpr);ov.height=Math.round(r.height*dpr)}return{s:r.width/big.W,dpr,r}}
+function scene2d(A){const Lo=big.layout(viewYaw()+(A.yaw||0),A),up=v=>v.clone().applyMatrix4(Lo.upper),{s}=ovSize();
+  const P=v=>{const p=Lo.toScreen(v);return{x:p.x*s,y:p.y*s,z:p.z}},J=Lo.J,pts={},bones=[];
+  for(const k of['R','L']){const l=J.legs[k],a=J.arms[k];
+    pts['hip.'+k]=P(l.hip);pts['knee.'+k]=P(l.knee);pts['hock.'+k]=P(l.hock);pts['foot.'+k]=P(l.ball);
+    pts['shoulder.'+k]=P(up(a.sh));pts['elbow.'+k]=P(up(a.el));pts['wrist.'+k]=P(up(a.ha));
+    bones.push([l.hip,l.knee,l.hock,l.ball].map(P),[a.sh,a.el,a.ha].map(v=>P(up(v))))}
+  const hy=A.height;pts.waist=P(up(V(0,hy+5,-1)));pts.neck=P(up(V(0,hy+16,0)));pts.body=P(V(0,hy,0));
+  bones.push([pts.body,pts.waist,pts.neck],[pts['shoulder.R'],pts.neck,pts['shoulder.L']],[pts['hip.R'],pts.body,pts['hip.L']]);
+  return{Lo,pts,bones,P}}
+const IK=[['hand.R','wrist.R'],['hand.L','wrist.L'],['foot.R','foot.R'],['foot.L','foot.L']];
+let drag=null,hoverJoint=null,hoverIK=null,hoverLabel=null;
+function drawOverlay(){const{dpr}=ovSize();oc.setTransform(dpr,0,0,dpr,0,0);oc.clearRect(0,0,ov.width,ov.height);if($('play').checked)return;
+  const A=poses[cur],{pts,bones,P}=scene2d(A);
+  oc.strokeStyle='#9fc2bd26';oc.lineWidth=1;            // ground grid
+  for(let i=-30;i<=30;i+=6)for(const[a,b]of[[V(i,0,-30),V(i,0,30)],[V(-30,0,i),V(30,0,i)]]){const p=P(a),q=P(b);oc.beginPath();oc.moveTo(p.x,p.y);oc.lineTo(q.x,q.y);oc.stroke()}
+  if(mode==='pose'){
+    oc.strokeStyle='#e8f6ff50';oc.lineWidth=1.5;for(const b of bones){oc.beginPath();b.forEach((p,i)=>i?oc.lineTo(p.x,p.y):oc.moveTo(p.x,p.y));oc.stroke()}
+    for(const[id,p]of Object.entries(pts)){const on=id===sel||id===hoverJoint;oc.beginPath();oc.arc(p.x,p.y,on?5:3,0,7);oc.fillStyle=on?'#ffb26b':'#e8f6ffaa';oc.fill()}
+    for(const[id,j]of IK){const p=pts[j],on=hoverIK===id||(drag&&drag.ik===id);oc.beginPath();oc.arc(p.x,p.y,on?12:10,0,7);oc.lineWidth=2.5;oc.strokeStyle=id.startsWith('hand')?'#7cc4ffd0':'#8fe39ad0';oc.stroke()}}
+  if(hoverLabel){oc.font='600 13px system-ui';const w=oc.measureText(hoverLabel.t).width+12;oc.fillStyle='#061114e6';oc.fillRect(hoverLabel.x+14,hoverLabel.y-26,w,21);oc.fillStyle='#e8f6ff';oc.fillText(hoverLabel.t,hoverLabel.x+20,hoverLabel.y-11)}}
+
+// ---------- pointer: rings place hands/feet (IK), parts rotate their joint, empty space turns the view ----------
+const local=e=>{const{r,s}=ovSize();return{x:e.clientX-r.left,y:e.clientY-r.top,px:(e.clientX-r.left)/s,py:(e.clientY-r.top)/s}};
+function hitIK(e){if(mode!=='pose')return null;const m=local(e),{pts}=scene2d(poses[cur]);for(const[id,j]of IK){const p=pts[j];if(Math.hypot(p.x-m.x,p.y-m.y)<14)return id}return null}
+function pickAt(e){const m=local(e);viewOn(big,viewYaw(),poses[cur]);const p=big.pick(m.px,m.py);return mode==='pose'?jointOfPiece(p):boneOfPiece(p)}
+ov.addEventListener('pointermove',e=>{
+  if(drag){onDrag(e);return}
+  hoverIK=hitIK(e);hoverJoint=hoverIK?null:pickAt(e);const m=local(e);
+  hoverLabel=hoverIK?{t:NAME[hoverIK.slice(-1)]+(hoverIK.startsWith('hand')?' hand':' foot')+' · drag to place',x:m.x,y:m.y}
+    :hoverJoint?{t:mode==='pose'?JMAP[hoverJoint].label:BONE_LABEL[hoverJoint],x:m.x,y:m.y}:null;
+  ov.className=hoverIK||hoverJoint?'part':''});
+ov.addEventListener('pointerleave',()=>{if(!drag){hoverJoint=hoverIK=hoverLabel=null}});
+ov.addEventListener('pointerdown',e=>{ov.setPointerCapture?.(e.pointerId);const m=local(e);hoverLabel=null;
+  if(e.button===1||e.button===2||spaceDown){drag={pan:true,m0:m,v0:big.getView()};ov.className='dragging';return}
+  const ik=hitIK(e);if(ik){checkpoint();drag={ik,m0:m,A0:structuredClone(poses[cur]),L0:scene2d(poses[cur]).Lo};select(ik.startsWith('hand')?'wrist.'+ik.slice(-1):'foot.'+ik.slice(-1));return}
+  const j=pickAt(e);
+  if(j){select(j);if(mode==='pose'){checkpoint();drag={joint:j,m0:m,A0:structuredClone(poses[cur]),L0:scene2d(poses[cur]).Lo}}return}
+  drag={view:true,m0:m,yaw0:+$('yaw').value};ov.className='dragging'});
+ov.addEventListener('contextmenu',e=>e.preventDefault());
+ov.addEventListener('pointerup',()=>{if(drag&&!drag.view)changed();drag=null;ov.className=''});
+const rotOnly=m=>new THREE.Matrix4().extractRotation(m);
+// ball joints: turn the limb so its end follows the pointer; hinges: rotate about the hinge axis toward the pointer
+const swingTo=(o,e,delta,R0,s)=>{const a=e.clone().sub(o),b=a.clone().add(delta);
+  return fromEuler(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(a.normalize(),b.normalize())).multiply(R0),s)};
+const hinge=(o,e,delta,axis)=>{const n=axis.clone().normalize(),a=e.clone().sub(o),b=a.clone().add(delta);a.addScaledVector(n,-a.dot(n));b.addScaledVector(n,-b.dot(n));
+  return Math.atan2(n.dot(new THREE.Vector3().crossVectors(a,b)),a.dot(b))/D};
+function onDrag(e){const m=local(e),{s}=ovSize(),zm=big.getView().zoom,dx=(m.x-drag.m0.x)/s,dy=(m.y-drag.m0.y)/s,gx=dx/(big.detail*zm),gy=dy/(big.detail*zm);   // gx,gy: in game pixels, for angle drags
+  if(drag.pan){const v=drag.v0,k=big.SCALE*v.zoom;big.setView(v.zoom,v.panX-(m.px-drag.m0.px)/k,v.panY+(m.py-drag.m0.py)/k);return}
+  if(drag.view){$('yaw').value=((drag.yaw0+(m.x-drag.m0.x)*.6)%360+360)%360;return}
+  const A0=drag.A0,Lo=drag.L0,J0=Lo.J,sc=big.SCALE*zm,S=skel();
+  const world=V(dx/sc,-dy/sc,0).applyMatrix4(rotOnly(Lo.root).transpose()),torso=world.clone().applyMatrix4(rotOnly(Lo.upper).transpose());
+  const A=structuredClone(A0);poses[cur]=A;let limbSide=null,limb=null;
+  if(drag.ik){const k=drag.ik.slice(-1);limbSide=k;
+    if(drag.ik.startsWith('hand')){limb='arms';A.arms[k]=S.solveArm(A,k,J0.arms[k].ha.clone().add(torso))}
+    else{limb='legs';const b=J0.legs[k].ball.clone();
+      if(e.shiftKey)b.y=Math.max(0,b.y-dy/sc/Math.cos(38*D));                       // Shift: lift / lower the foot
+      else{const view=V(0,0,1).applyMatrix4(rotOnly(Lo.root).transpose());b.add(world.clone().addScaledVector(view,-world.y/view.y))}   // slide on the ground
+      A.legs[k]=S.solveLeg(A,k,b)}}
+  else{const id=drag.joint,[kind,k]=id.split('.'),sd=SD[k],rest=S.rest;limbSide=k;limb=JMAP[id].limb;
+    if(kind==='body'){A.height=A0.height-dy/sc;A.yaw=A0.yaw-gx*2;
+      if(plant){S.clampAngles(A);for(const kk of['R','L'])A.legs[kk]=S.solveLeg(A,kk,J0.legs[kk].ball)}}
+    else if(kind==='waist'){if(e.shiftKey)A.waist[2]=A0.waist[2]+gx*2;else{A.waist[0]=A0.waist[0]+gy*3;A.waist[1]=A0.waist[1]-gx*3}}
+    else if(kind==='neck'){A.neck[0]=A0.neck[0]-gx*4;A.neck[1]=A0.neck[1]+gy*4}
+    else if(kind==='hip'){const l=J0.legs[k];if(e.shiftKey)A.legs[k].hip[2]=A0.legs[k].hip[2]+gx*3*sd;else A.legs[k].hip=swingTo(l.hip,l.ball,world,ballRot(A0.legs[k].hip,sd),sd)}
+    else if(kind==='knee'){const l=J0.legs[k];A.legs[k].knee=A0.legs[k].knee+hinge(l.knee,l.ball,world,rest.legs[k].ak.clone().applyMatrix4(l.Rh))}
+    else if(kind==='hock'){const l=J0.legs[k];A.legs[k].hock=A0.legs[k].hock+hinge(l.hock,l.ball.clone().addScaledVector(l.fwd,4),world,rest.legs[k].ah.clone().applyMatrix4(l.Rk))}
+    else if(kind==='foot'){A.legs[k].foot=[A0.legs[k].foot[0]-gy*3,A0.legs[k].foot[1]+gx*3*sd]}
+    else if(kind.startsWith('toe')){const i=+kind.slice(3);A.legs[k].toes[i]=[A0.legs[k].toes[i][0]+gx*4*sd,A0.legs[k].toes[i][1]+gy*4]}
+    else if(kind==='shoulder'){const a=J0.arms[k];if(e.shiftKey)A.arms[k].shoulder[2]=A0.arms[k].shoulder[2]+gx*3*sd;else A.arms[k].shoulder=swingTo(a.sh,a.ha,torso,ballRot(A0.arms[k].shoulder,sd),sd)}
+    else if(kind==='elbow'){const a=J0.arms[k];A.arms[k].elbow=A0.arms[k].elbow+hinge(a.el,a.ha,torso,rest.arms[k].ae.clone().applyMatrix4(a.Rs))}
+    else if(kind==='wrist'){A.arms[k].wrist=[A0.arms[k].wrist[0]+gy*3,A0.arms[k].wrist[1]+gx*3]}}
+  S.clampAngles(A);
+  for(const kk of['R','L']){A.legs[kk].hip=A.legs[kk].hip.map(r1);A.arms[kk].shoulder=A.arms[kk].shoulder.map(r1);A.legs[kk].knee=r1(A.legs[kk].knee);A.arms[kk].elbow=r1(A.arms[kk].elbow)}
+  if(mirror&&limb&&limbSide)A[limb][other(limbSide)]=structuredClone(A[limb][limbSide]);
+  stripDue=true;refreshNumbers()}
+// while dragging, only refresh the numbers (rebuilding the inspector mid-drag would be wasteful)
+function refreshNumbers(){if(mode!=='pose'||!sel)return;const j=JMAP[sel];
+  $('inspector').querySelectorAll('.card .ctl').forEach((row,i)=>{const fl=j.fields[i];if(!fl)return;const[r,n]=row.querySelectorAll('input');const v=fl.get(poses[cur]);r.value=v;n.value=fmt(v,fl.step)})}
+
+
+// ---------- zoom and pan (the camera moves closer, so zooming in shows real detail, not bigger pixels) ----------
+let spaceDown=false;addEventListener('keyup',e=>{if(e.key===' ')spaceDown=false});
+function updateZoom(){const o=$('zv');if(o)o.textContent=Math.round(big.getView().zoom*100)+'%'}
+function zoomAt(f,cx=big.W/2,cy=big.H/2){const v=big.getView(),k=big.SCALE,z=Math.max(.5,Math.min(8,v.zoom*f));
+  const wx=v.panX+(cx-big.OX)/(k*v.zoom),wy=v.panY+(big.OY-cy)/(k*v.zoom);     // keep the point under the cursor still
+  big.setView(z,wx-(cx-big.OX)/(k*z),wy-(big.OY-cy)/(k*z));updateZoom()}
+function fit(){big.setView(1,0,0);updateZoom()}
+function jointPoint(id,A){const Lo=big.layout(viewYaw()+(A.yaw||0),A),J=Lo.J,up=v=>v.clone().applyMatrix4(Lo.upper),[kind,k]=id.split('.');
+  const p=kind==='body'?V(0,A.height,0):kind==='waist'?up(V(0,A.height+8,0)):kind==='neck'?up(V(0,A.height+22,1)):
+    ['shoulder','elbow','wrist'].includes(kind)?up(J.arms[k][{shoulder:'sh',elbow:'el',wrist:'ha'}[kind]]):
+    kind==='hip'?J.legs[k].hip:kind==='knee'?J.legs[k].knee:kind==='hock'?J.legs[k].hock:J.legs[k].ball;
+  return Lo.toCam(p)}
+function focusSel(id=sel){if(!id||mode!=='pose'||!JMAP[id])return;const c=jointPoint(id,poses[cur]),k=big.SCALE,z=Math.max(big.getView().zoom,2.5);
+  big.setView(z,c.x-(big.W/2-big.OX)/(k*z),c.y-(big.OY-big.H/2)/(k*z));updateZoom()}
+ov.addEventListener('wheel',e=>{e.preventDefault();const m=local(e);zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),m.px,m.py)},{passive:false});
+ov.addEventListener('dblclick',e=>{const j=pickAt(e);if(j&&mode==='pose'){select(j);focusSel(j)}});
+$('zIn').onclick=()=>zoomAt(1.25);$('zOut').onclick=()=>zoomAt(.8);$('zFit').onclick=fit;$('zFocus').onclick=()=>focusSel();
+// ---------- keyboard ----------
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;
+  if(e.key.toLowerCase()==='z'&&(e.metaKey||e.ctrlKey)){e.preventDefault();(e.shiftKey?$('redo'):$('undo')).click();return}
+  if(e.key==='Escape'){select(null);return}
+  if(e.key===' '){e.preventDefault();spaceDown=true;return}
+  if(e.key==='='||e.key==='+'){zoomAt(1.25);return}if(e.key==='-'||e.key==='_'){zoomAt(.8);return}if(e.key==='0'){fit();return}if(e.key.toLowerCase()==='f'){focusSel();return}
+  if(e.key.toLowerCase()==='m'&&mode==='pose'){mirror=!mirror;renderInspector();status(mirror?'Mirror edits on':'Mirror edits off');return}
+  const ax={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowDown:[1,-1],ArrowUp:[1,1]}[e.key];
+  if(ax&&sel&&mode==='pose'){e.preventDefault();const j=JMAP[sel],fl=j.fields[Math.min(ax[0],j.fields.length-1)];checkpoint();
+    edit(A=>fl.set(A,fl.get(A)+ax[1]*(e.shiftKey?5:1)*(fl.step<1?.5:1)),j)}});
+
+// ---------- save ----------
+$('save').onclick=async()=>{
+  const S=skel(),out={format:2,rig:{lengths:{...data.rig.lengths}},names:data.names,poses,baked:poses.map(A=>S.bake(A)),bind:S.bake(S.bindAngles)};
+  try{const r=await fetch('/api/poses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(out)});
+    if(!r.ok)throw new Error(`Save failed (${r.status} ${r.statusText}). Is the page served by prototype/serve.py?`);
+    saved=snap();markSlots();status('Saved. Refresh the game and press L to see it live; sprites update on the next sheet render.')}
+  catch(e){status(e.message,'err')}};
+addEventListener('beforeunload',e=>{if(snap()!==saved)e.preventDefault()});
+
+await setDetail(+$('detail').value);$('detail').addEventListener('input',()=>setDetail(+$('detail').value));
+setMode('pose');changed();status('Click a part of the robot to start.');
+(function loop(){draw();drawOverlay();requestAnimationFrame(loop)})();
+document.body.dataset.ready='1';
+</script>
+</body></html>
