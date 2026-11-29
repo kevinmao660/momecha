@@ -32,7 +32,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 <div class="ap">AP 8,620<i></i></div>
 <div class="ver" id="ver"></div>
 <div class="coords" id="coords"></div>
-<div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: live 3D / sprites</div>
+<div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: live 3D / sprites · P: stepped / smooth · [ ]: animation rate</div>
 <div class="spd" id="spd"></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -44,11 +44,15 @@ createLiveMech().then(m=>{m.blendMove=blendMove;window.momechaLive=m}).catch(e=>
 </script>
 <script>
 // Bump on every change so it's easy to see which build is running (shown top centre).
-const VERSION='0.9.1';
+const VERSION='0.10.0';
 {
 // live 3D is the default; the sprite sheet shows while it loads, if WebGL is unavailable, or with L / ?live=0
 let liveOn=new URLSearchParams(location.search).get('live')!=='0';
-const showVer=()=>document.getElementById('ver').textContent='v'+VERSION+(liveOn?' · live 3D':' · sprites');showVer();
+// stepped animation (the pixel-art look): the live mech re-poses at animFps and faces 16 directions, like drawn frames;
+// movement, camera, effects and lighting stay at full frame rate. P toggles, [ and ] change the rate.
+const qs=new URLSearchParams(location.search),FPS_STEPS=[6,8,10,12,15,20,24,30];
+let stepOn=qs.get('step')!=='0',animFps=FPS_STEPS.includes(+qs.get('afps'))?+qs.get('afps'):12;
+const showVer=()=>document.getElementById('ver').textContent='v'+VERSION+(liveOn?' · live 3D'+(stepOn?` · stepped ${animFps} fps`:' · smooth'):' · sprites');showVer();
 // Scale: about 6.3 px per metre (K = 1.375 x the original 4.6). Every size below is written in the original
 // pixel units and passed through k(), so proportions hold; 1-px lines stay 1 px, which is where the extra detail comes from.
 const K=1.375,k=v=>Math.round(v*K);
@@ -199,7 +203,8 @@ const sheet=new Image();sheet.src='heron.png?v='+VERSION;// versioned so a new s
 // ---------- player ----------
 const H={x:FX,y:FY+k(52),vx:0,vy:0,dir:0,face:0,faceT:0,lp:null,hov:0,z:0,vz:0,boost:false,fly:false,ln:0,lg:0,pose:0,qb:0,qbCd:0,ghost:[]};let hop=false,qbReq=false,shake=0;const exh=[];
 const keys={};let target=null,lastInput=-1e9;
-addEventListener('keydown',e=>{const kk=e.key.toLowerCase();if(kk==='l'){liveOn=!liveOn;showVer();return}if(kk==='shift'){qbReq=true;lastInput=performance.now();hideHint();return}
+addEventListener('keydown',e=>{const kk=e.key.toLowerCase();if(kk==='l'){liveOn=!liveOn;showVer();return}if(kk==='p'){stepOn=!stepOn;showVer();return}
+  if(kk==='['||kk===']'){const i=FPS_STEPS.indexOf(animFps)+(kk===']'?1:-1);animFps=FPS_STEPS[Math.max(0,Math.min(FPS_STEPS.length-1,i))];showVer();return}if(kk==='shift'){qbReq=true;lastInput=performance.now();hideHint();return}
   if(kk===' '){hop=true;lastInput=performance.now();hideHint();if(document.activeElement===document.body||document.activeElement===cv)e.preventDefault();return}
   if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(kk)){keys[kk]=1;lastInput=performance.now();target=null;hideHint();if(document.activeElement===document.body||document.activeElement===cv)e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
@@ -357,10 +362,16 @@ function draw(o,t){const X=Math.round(o.x-camX),Y=Math.round(o.y-camY);
         if(gh.img)cx.drawImage(gh.img,gx,gy);else cx.drawImage(sheet,gh.p*SF,gh.d*SF,SF,SF,gx,gy,SF,SF)}
       cx.globalAlpha=1;
       const L=window.momechaLive;
-      if(liveOn&&L&&H.lp){L.pose(H.face+H.lp.yaw,H.lp,L.meta.default.head,L.meta.default.weapon);L.render();
-        // keep a copy for afterimages (the live canvas is redrawn every frame)
-        if(Math.hypot(H.vx,H.vy)>k(300)){const c=document.createElement('canvas');c.width=c.height=SF;c.getContext('2d').drawImage(L.canvas,0,0);H.img=c}
-        cx.drawImage(L.canvas,x-SF/2,y-SG-alt)}
+      if(liveOn&&L&&H.lp){const now=performance.now(),step=1000/animFps;
+        // stepped: only draw a new frame every 1/animFps s (facing snapped to 16 directions); smooth: every frame
+        if(!stepOn||!H.liveImg||now-H.liveT>=step){
+          L.pose((stepOn?Math.round(H.face/22.5)*22.5:H.face)+H.lp.yaw,H.lp,L.meta.default.head,L.meta.default.weapon);L.render();
+          if(!H.liveImg){H.liveImg=document.createElement('canvas');H.liveImg.width=H.liveImg.height=SF}
+          const g=H.liveImg.getContext('2d');g.clearRect(0,0,SF,SF);g.drawImage(L.canvas,0,0);
+          H.liveT=stepOn&&H.liveT&&now-H.liveT<step*2?H.liveT+step:now;H.liveFrames=(H.liveFrames||0)+1;
+          // keep a copy for afterimages
+          if(Math.hypot(H.vx,H.vy)>k(300)){const c=document.createElement('canvas');c.width=c.height=SF;c.getContext('2d').drawImage(H.liveImg,0,0);H.img=c}}
+        cx.drawImage(H.liveImg,x-SF/2,y-SG-alt)}
       else cx.drawImage(sheet,H.pose*SF,H.dir*SF,SF,SF,x-SF/2,y-SG-alt,SF,SF)}
     return}
   if(o.k==='lamp'){const LH=k(28);cx.fillStyle='rgba(4,14,18,.5)';cx.fillRect(X-k(2),Y,k(6),k(2));cx.fillStyle=P.out;cx.fillRect(X-1,Y-LH+2,3,LH-1);cx.fillStyle='#4a5a5a';cx.fillRect(X,Y-LH+3,1,LH-3);

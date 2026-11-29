@@ -27,7 +27,7 @@ python3 prototype/serve.py
 
 The version number at the top centre of the game changes with every update, so you can tell which build you're looking at.
 
-Controls: WASD / arrows to boost, Shift to quick boost, Space to take off or land, click to fly there, L to switch between live 3D (default) and the pre-rendered sprites. Left alone, it patrols on autopilot.
+Controls: WASD / arrows to boost, Shift to quick boost, Space to take off or land, click to fly there, L to switch between live 3D (default) and the pre-rendered sprites, P to switch Heron's animation between stepped (pixel-art style, default) and smooth, [ and ] to change the stepped animation rate. Left alone, it patrols on autopilot.
 
 ## Re-render the Heron sprite sheet
 
