@@ -1,14 +1,14 @@
 # momecha — notes for Claude
 
 ## Goal
-Web-first top-down pixel mech game. Milestone 1 is single player (learn the game, one fun district, real combat). Later: authoritative-server multiplayer split into district zones, then a desktop/Steam build by wrapping the web client (Electron or Tauri).
-Players assemble their mechs from an inventory of parts (head, core, arms, legs, back, weapons), so any part combination must work in game.
+Web-first, online open-world pixel mech game: EVE-style fitting and markets, Stardew-style pixel art and fixed camera, Armored Core-style mech presentation (structural reference only). The hook is endless AI-generated loot per rarity tier. The full design lives in `docs/` (start at `docs/README.md`); keep it up to date when a design decision changes. Not cozy: no farming or home layer.
+Players assemble their mechs from frame parts (helmet, hull/core, arms, legs, back) plus modules in high / mid / low slots, so any part combination must work in game. The helmet's rarity sets CPU, the hull's sets power.
 
-## Planned stack
-- Client: TypeScript + Phaser 3 + Vite. Maps may move to Tiled.
+## Stack
+- Client: TypeScript + Vite, web-first; world on a 2D canvas, mechs live in 3D (Three.js) with a pixel look. No Phaser (decided 2026-11-29). Maps may move to Tiled.
 - Art pipeline stays in Python (`art/`): mechs are 3D models built from parts and rendered to pixel sprites. Don't hand-draw mech frames; change poses/parts and re-render.
-- Direction under test (2026-11-27): because parts mix freely, render mechs live in the browser as 3D meshes with a pixel-art shader (Three.js, drawn into the 2D scene) instead of pre-rendered whole-mech sheets. Being evaluated in `prototype/spike3d.html`; the sprite sheet stays the reference look until the live render matches it.
-- Multiplayer later: server owns game state, clients send inputs only. Design game logic so it can run server-side (keep simulation separate from rendering).
+- Mechs render live in the browser as 3D meshes (decided: keep the 3D parts); the pre-rendered sprite sheet is the reference look. `prototype/spike3d.html` compares the two.
+- Multiplayer later (TypeScript server, Postgres): server owns game state, clients send inputs only. Design game logic so it can run server-side (keep simulation separate from rendering).
 
 ## Design rules (from the owner's feedback)
 - All designs are original. Armored Core is a structural reference only: never copy specific AC parts, names, emblems or art.
