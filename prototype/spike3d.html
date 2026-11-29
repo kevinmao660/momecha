@@ -35,7 +35,7 @@ select,input[type=range]{width:100%}
   <span></span><label><input type="checkbox" id="spin"> spin</label><span></span>
 </div>
 <script type="module">
-const VERSION='spike-0.7';
+const VERSION='spike-0.8';
 document.getElementById('ver').textContent=VERSION;
 const stat=document.getElementById('stat');
 addEventListener('error',e=>{stat.innerHTML=`<span class="err">${e.message}</span>`});
@@ -51,12 +51,12 @@ const q=new URLSearchParams(location.search);
 for(const k of['pose','yaw','head','weapon'])if(q.has(k))$(k).value=q.get(k);
 if(q.get('spin')==='1')$('spin').checked=true;if(q.get('snap')==='0')$('snap').checked=false;
 const curPose=()=>poses[+$('pose').value];
-$('lean').value=q.has('lean')?q.get('lean'):curPose().lean;
+$('lean').value=q.has('lean')?q.get('lean'):curPose().waist[0];
 const sheet=new Image();sheet.src='heron.png?v='+Date.now();await sheet.decode();
 const ref=$('ref').getContext('2d'),ref1=$('ref1').getContext('2d'),live1=$('live1').getContext('2d');
 const cmp=document.createElement('canvas');cmp.width=W;cmp.height=H;const cc=cmp.getContext('2d',{willReadFrequently:true});
-const posed=()=>{const P=structuredClone(curPose());P.lean=+$('lean').value;return P};
-const comparable=()=>+$('lean').value===curPose().lean&&$('head').value===meta.default.head&&$('weapon').value===meta.default.weapon;
+const posed=()=>{const P=structuredClone(curPose());P.waist[0]=+$('lean').value;return P};
+const comparable=()=>+$('lean').value===curPose().waist[0]&&$('head').value===meta.default.head&&$('weapon').value===meta.default.weapon;
 let spinT=performance.now();
 function update(){
   let yaw=+$('yaw').value;if($('snap').checked)yaw=Math.round(yaw/45)*45%360;
@@ -81,7 +81,7 @@ function renderStrip(){
   $('stripcap').textContent=`All 8 directions, pose ${f}: sprite sheet (top) vs live (bottom)`+(comparable()?` · pixel match per direction: ${m.map(x=>Math.round(x*100)+'%').join(' ')} · average ${Math.round(m.reduce((a,b)=>a+b)/8*100)}%`:'');
   document.body.dataset.strip=comparable()?m.map(x=>Math.round(x*100)).join(','):'';
   update()}
-$('pose').addEventListener('input',()=>{$('lean').value=curPose().lean;renderStrip()});
+$('pose').addEventListener('input',()=>{$('lean').value=curPose().waist[0];renderStrip()});
 for(const id of['yaw','snap'])$(id).addEventListener('input',update);
 for(const id of['lean','head','weapon'])$(id).addEventListener('input',renderStrip);
 function tick(now){if($('spin').checked){$('yaw').value=(+$('yaw').value+(now-spinT)*.03)%360;update()}spinT=now;requestAnimationFrame(tick)}

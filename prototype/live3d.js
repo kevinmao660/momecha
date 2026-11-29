@@ -2,11 +2,14 @@
 // the sprite pipeline's output (art/mechkit/mech3.py): same camera, palette ramps, shading formula, cleanup and outline.
 // Used by spike3d.html (side-by-side with the sprite sheet) and by the game (index.html, L key).
 //   const m = await createLiveMech({canvas});  m.pose(yawDeg, poseDict, head, weapon);  m.render();
-// Meshes come from art/mechkit/export_mesh.py, poses from art/sprites/heron_sheet.py --poses.
+// Meshes come from art/mechkit/export_mesh.py; poses (joint angles) from prototype/mech/heron_poses.json, edited in editor.html.
 import * as THREE from 'three';
-export async function createLiveMech({canvas=document.createElement('canvas'),base='mech/',name='ac_heron',poseFile='heron_poses.json'}={}){
+import {createRig,frameAt} from './rig.js';
+// detail: pixel density relative to the game (1 = game sprites; the pose editor uses 2-3 for close work)
+// data: share one pose file between several renderers (the editor's big view and its game-size previews)
+export async function createLiveMech({canvas=document.createElement('canvas'),base='mech/',name='ac_heron',poseFile='heron_poses.json',detail=1,data:sharedData=null}={}){
   // same camera as the sprite renderer (mech3.sprite via heron_sheet.py): 120 px frame, ground at y=106, 1.1825 px per unit, 38° pitch
-  const W=120,H=120,OX=60,OY=106,SCALE=1.1825,PITCH=38,IYAW=-35,SS=4,D=Math.PI/180;
+  const W=Math.round(120*detail),H=W,OX=60*detail,OY=106*detail,SCALE=1.1825*detail,PITCH=38,IYAW=-35,SS=4,D=Math.PI/180;
   const meta=await (await fetch(base+name+'.json',{cache:'no-store'})).json();
   const buf=await (await fetch(base+meta.bin,{cache:'no-store'})).arrayBuffer();
 
@@ -20,15 +23,20 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
   const sCam=new THREE.OrthographicCamera(-70,70,70,-70,1,400);
   const depthOnly=new THREE.ShaderMaterial({side:THREE.DoubleSide,colorWrite:false,vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`void main(){gl_FragColor=vec4(1.);}`});
   const cam=new THREE.OrthographicCamera(-OX/SCALE,(W-OX)/SCALE,OY/SCALE,(OY-H)/SCALE,NEAR,FAR);cam.position.set(0,0,200);
+  // editor zoom / pan: zoom multiplies the pixel density, pan is in model units (camera space); the game keeps 1, 0, 0
+  let vz=1,vpx=0,vpy=0;
+  function setView(z=1,px=0,py=0){vz=z;vpx=px;vpy=py;const s=SCALE*vz;
+    cam.left=vpx-OX/s;cam.right=vpx+(W-OX)/s;cam.top=vpy+OY/s;cam.bottom=vpy+(OY-H)/s;cam.updateProjectionMatrix()}
+  const getView=()=>({zoom:vz,panX:vpx,panY:vpy});
   const hex=h=>new THREE.Vector3(parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255);
   const v3=a=>new THREE.Vector3(...a).normalize();
   const gMat=new THREE.ShaderMaterial({side:THREE.DoubleSide,
-    uniforms:{uL:{value:v3(meta.light)},uRim:{value:v3(meta.rim)},uBias:{value:meta.bias},uLift:{value:.2},
+    uniforms:{uL:{value:v3(meta.light)},uRim:{value:v3(meta.rim)},uBias:{value:meta.bias},uLift:{value:.2},uHi:{value:0},
       tS:{value:null},uSM:{value:new THREE.Matrix4()},uSRange:{value:1},uSTexel:{value:1/SHADOW}},
     vertexShader:`attribute float mat;attribute float grp;attribute float ao;
       flat varying float vMat;flat varying float vGrp;varying float vAo;varying vec3 vN;varying vec3 vW;
       void main(){vMat=mat;vGrp=grp;vAo=ao;vN=normalize(normalMatrix*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`uniform vec3 uL,uRim;uniform float uBias[10];uniform float uLift;
+    fragmentShader:`uniform vec3 uL,uRim;uniform float uBias[10];uniform float uLift;uniform float uHi;
       uniform sampler2D tS;uniform mat4 uSM;uniform float uSRange,uSTexel;
       flat varying float vMat;flat varying float vGrp;varying float vAo;varying vec3 vN;varying vec3 vW;
       float shadow(vec3 n){                                    // light is fixed to the camera, like the sprite renderer's
@@ -45,7 +53,7 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
         float rim=pow(clamp(1.-abs(dot(n,V)),0.,1.),2.)*clamp(dot(n,uRim),0.,1.);
         vec3 refl=2.*dot(n,uL)*n-uL;float spec=pow(clamp(dot(refl,V),0.,1.),18.)*sh;
         float ao=vAo;
-        float v=.08+.8*diff*(.5+.5*ao)+.14*ao+.6*rim+.6*spec+uBias[int(vMat+.5)]+uLift;   // same formula as mech3.sprite
+        float v=.08+.8*diff*(.5+.5*ao)+.14*ao+.6*rim+.6*spec+uBias[int(vMat+.5)]+uLift+uHi;   // same formula as mech3.sprite (uHi lightens the editor's selection)
         gl_FragColor=vec4(vMat/255.,clamp(v*.5,0.,1.),vGrp/255.,max(ao,1./255.));
       }`});
   // pass 2, the way mech3.sprite does it, at the sprite's own resolution:
@@ -123,57 +131,48 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
   const scene=new THREE.Scene();
   {const L=v3(meta.light),c=new THREE.Vector3(0,22,0);sCam.position.copy(L).multiplyScalar(200).add(c);sCam.lookAt(c);sCam.updateMatrixWorld();
    gMat.uniforms.tS.value=sTarget.depthTexture;gMat.uniforms.uSM.value.multiplyMatrices(sCam.projectionMatrix,sCam.matrixWorldInverse);gMat.uniforms.uSRange.value=sCam.far-sCam.near}
-  const poses=await (await fetch(base+poseFile,{cache:'no-store'})).json();
-  const POSE_NAMES=['idle 1','idle 2','idle 3','idle 4','move: lean 1, legs 1','move: lean 1, legs 2','move: lean 1, legs 3','move: lean 2, legs 1','move: lean 2, legs 2','move: lean 2, legs 3','move: lean 3, legs 1','move: lean 3, legs 2','move: lean 3, legs 3 (fast)','flight','brake','brake hard'];
+  // pose file (format 2): {rig:{lengths}, names, poses: joint angles, baked: kit positions for the sprite renderer}
+  const data=sharedData||await (await fetch(base+poseFile,{cache:'no-store'})).json();
+  const poses=data.poses,POSE_NAMES=data.names;
   const root=new THREE.Group();root.matrixAutoUpdate=false;scene.add(root);
   const piece={},heads={},weapons={};
-  for(const k in meta.pieces){const m=mk(k);m.matrixAutoUpdate=false;root.add(m);
+  for(const k in meta.pieces){const m=mk(k);m.matrixAutoUpdate=false;m.userData.key=k;root.add(m);
     if(k.startsWith('head/'))heads[k.slice(5)]=m;else if(k.startsWith('weapon/'))weapons[k.slice(7)]=m;else piece[k]=m}
-  // ---- pose solver: the same joint placement as the kit (build_ac + legac_rj + armac_kite), in torso space ----
-  const V=(x,y,z)=>new THREE.Vector3(x,y,z),Va=a=>V(a[0],a[1],a[2]);
+  // ---- posing: poses are joint angles (rig.js); each piece moves rigidly with its bone, from the stance it was exported
+  // in (the spec's refPose) to the current pose, stretched along the bone if the rig's lengths differ from the export ----
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const T=v=>new THREE.Matrix4().makeTranslation(v.x,v.y,v.z);
   const RX=a=>new THREE.Matrix4().makeRotationX(a*D),RY=a=>new THREE.Matrix4().makeRotationY(a*D),RZ=a=>new THREE.Matrix4().makeRotationZ(a*D);
-  function joints(P){
-    const hy=P.hipY,J={hy};
-    [[-1,P.near],[1,P.far]].forEach(([sd,leg])=>{
-      const hip=V((P.hipW??7)*sd,hy,leg.hipZ??0),ball=Va(leg.ball),fa=(leg.footYaw??0)*D,fwd=V(Math.sin(fa),0,Math.cos(fa));
-      const knee=hip.clone().add(V(sd*.8,-hy*.3,0)).addScaledVector(fwd,9);          // legac_rj: knee juts forward
-      const hock=V(ball.x,hy*.46,ball.z).addScaledVector(fwd,-7);                      // raised hock behind the foot
-      J['leg'+sd]={hip,knee,hock,ball,fwd}});
-    [[-1,P.armN],[1,P.armF]].forEach(([sd,arm])=>{
-      const sh=V(11.5*sd,hy+14,0);J['arm'+sd]={sh,el:sh.clone().add(Va(arm.elbow)),ha:sh.clone().add(Va(arm.hand)),aim:arm.weapon?Va(arm.aim||[0,-.4,1]).normalize():null}});
-    return J}
-  // bone frames: origin + orthonormal basis (first axis along the bone); a bone moves rigidly from the reference frame to
-  // the current one, stretching along its length if the joints moved apart (the kit rebuilds parts between joints the same way)
-  function basis(u,aux){const e1=u.clone().normalize(),e2=aux.clone().addScaledVector(e1,-aux.dot(e1)).normalize();return[e1,e2,new THREE.Vector3().crossVectors(e1,e2)]}
-  function frameAt(a,b){const u=b.clone().sub(a).normalize(),s=new THREE.Vector3().crossVectors(Math.abs(u.y)<.9?V(0,1,0):V(0,0,1),u).normalize();return[u,s,new THREE.Vector3().crossVectors(u,s)]}   // kit2.frame_at
-  function look(a){const up=Math.abs(a.y)<.95?V(0,1,0):V(1,0,0),x=new THREE.Vector3().crossVectors(up,a).normalize();return[a.clone(),x,new THREE.Vector3().crossVectors(a,x)]}  // r3d.look (reordered: along first)
-  const F=(o,B,sx=1)=>new THREE.Matrix4().makeBasis(B[0].clone().multiplyScalar(sx),B[1],B[2]).setPosition(o);
-  function bones(J){const b={};
-    for(const sd of[-1,1]){const L=J['leg'+sd],A=J['arm'+sd];
-      b[`leg${sd}/thigh`]=[L.hip,basis(L.knee.clone().sub(L.hip),L.fwd),L.knee.distanceTo(L.hip)];
-      b[`leg${sd}/shin`]=[L.knee,basis(L.hock.clone().sub(L.knee),L.fwd),L.hock.distanceTo(L.knee)];
-      b[`leg${sd}/meta`]=[L.hock,basis(L.ball.clone().sub(L.hock),L.fwd),L.ball.distanceTo(L.hock)];
-      b[`leg${sd}/foot`]=[L.ball,basis(L.fwd,V(0,1,0)),1];
-      b[`arm${sd}/ua`]=[A.sh,frameAt(A.sh,A.el),A.el.distanceTo(A.sh)];
-      b[`arm${sd}/fa`]=[A.el,frameAt(A.el,A.ha),A.ha.distanceTo(A.el)];
-      if(A.aim)b.weapon=[A.ha,look(A.aim),1]}
-    return b}
-  const REF=bones(joints(meta.refPose)),REFHY=meta.refPose.hipY;
-  const refInv={};for(const k in REF){const[o,B]=REF[k];refInv[k]=F(o,B).invert()}
-  function pose(yaw,P,head,weapon){
+  const skel=createRig(meta.refPose,data.rig.lengths);                 // the live rig (lengths can change in the editor)
+  const rigE=createRig(meta.refPose),JE=rigE.fk(meta.exportPose?rigE.bindAngles:rigE.exportAngles);   // the stance the meshes were exported in (the rig's bind pose), at lengths 1
+  const REFHY=meta.refPose.hipY;
+  const along=(d,sc)=>{const n=d.clone().normalize(),k=sc-1,m=new THREE.Matrix4();          // scale by sc along direction d
+    m.set(1+k*n.x*n.x,k*n.x*n.y,k*n.x*n.z,0, k*n.y*n.x,1+k*n.y*n.y,k*n.y*n.z,0, k*n.z*n.x,k*n.z*n.y,1+k*n.z*n.z,0, 0,0,0,1);return m};
+  const tr=m=>m.clone().transpose();
+  // p -> oC + RC RE^T S (p - oE): rotate a piece from its export stance into the current pose
+  const boneM=(oE,RE,oC,RC,dirE,sc=1)=>T(oC).multiply(RC).multiply(tr(RE)).multiply(along(dirE,sc)).multiply(T(oE.clone().negate()));
+  const fr=([u,s,f])=>new THREE.Matrix4().makeBasis(u,s,f);
+  const TOE_BASE=[-24,0,24];
+  function toeLocal(k,i,A){const e=JE.legs[k],[t,c]=A.legs[k].toes[i]||[0,0],root=e.ball.clone().add(V(0,.9,0)),side=new THREE.Vector3().crossVectors(V(0,1,0),e.fwd),a=TOE_BASE[i]*D;
+    const d=e.fwd.clone().multiplyScalar(Math.cos(a)).addScaledVector(side,Math.sin(a)).applyMatrix4(RY(t)),n=new THREE.Vector3().crossVectors(d,V(0,-1,0)).normalize();
+    return T(root).multiply(new THREE.Matrix4().makeRotationAxis(n,c*D)).multiply(RY(t)).multiply(T(root.clone().negate()))}
+  function upperM(A){const pu=V(0,A.height+5,-1);return T(pu).multiply(RY(A.waist[1])).multiply(RX(A.waist[0])).multiply(RZ(A.waist[2])).multiply(T(pu.clone().negate()))}
+  function pose(yaw,A,head,weapon){
     root.matrix.copy(RX(PITCH)).multiply(RY(yaw));
-    const J=joints(P),cur=bones(J),dy=J.hy-REFHY,lean=P.lean||0;
-    // upper body: rebuilt at the new hip height, then turned about the waist (kit: xform(PR[n0:], (0,hy+5,-1), R))
-    const pu=V(0,J.hy+5,-1),ph=V(0,J.hy+16,0);
-    const upper=T(pu).multiply(RY(P.twist||0)).multiply(RX(lean)).multiply(RZ(P.roll||0)).multiply(T(pu.clone().negate()));
-    const move=k=>{const[o,B,len]=cur[k],ref=REF[k];return F(o,B,len/ref[2]).multiply(refInv[k])};
-    piece.upper.matrix.copy(upper).multiply(T(V(0,dy,0)));
-    for(const k in piece)if(k!=='upper')piece[k].matrix.copy(k.startsWith('arm')?upper.clone().multiply(move(k)):move(k));
-    const headM=upper.clone().multiply(T(ph)).multiply(RX(-lean*meta.headLevel)).multiply(T(ph.clone().negate())).multiply(T(V(0,dy,0)));
+    const J=skel.fk(A),dy=A.height-REFHY,up=upperM(A);
+    piece.upper.matrix.copy(up).multiply(T(V(0,dy,0)));
+    for(const k of['R','L']){const sd=k==='R'?-1:1,c=J.legs[k],e=JE.legs[k],ca=J.arms[k],ea=JE.arms[k];
+      const leg=(n,oe,oc,Re,Rc,ne,nc)=>piece[`leg${sd}/${n}`].matrix.copy(boneM(oe,Re,oc,Rc,ne.clone().sub(oe),nc.distanceTo(oc)/ne.distanceTo(oe)));
+      leg('thigh',e.hip,c.hip,e.Rh,c.Rh,e.knee,c.knee);leg('shin',e.knee,c.knee,e.Rk,c.Rk,e.hock,c.hock);leg('meta',e.hock,c.hock,e.Rhk,c.Rhk,e.ball,c.ball);
+      const foot=boneM(e.ball,e.Rf,c.ball,c.Rf,V(1,0,0));piece[`leg${sd}/foot`].matrix.copy(foot);
+      for(let i=0;i<3;i++)piece[`leg${sd}/toe${i}`].matrix.copy(foot.clone().multiply(toeLocal(k,i,A)));
+      // arms follow the forearm frame the way the kit builds them (kit2.frame_at), stretched to the rig's lengths
+      const seg=(n,a0,b0,a1,b1)=>piece[`arm${sd}/${n}`].matrix.copy(up.clone().multiply(T(a1)).multiply(fr(frameAt(a1,b1))).multiply(tr(fr(frameAt(a0,b0)))).multiply(along(b0.clone().sub(a0),b1.distanceTo(a1)/b0.distanceTo(a0))).multiply(T(a0.clone().negate())));
+      seg('ua',ea.sh,ea.el,ca.sh,ca.el);seg('fa',ea.el,ea.ha,ca.el,ca.ha);
+      const hand=up.clone().multiply(boneM(ea.ha,ea.Rhand,ca.ha,ca.Rhand,V(1,0,0)));piece[`arm${sd}/hand`].matrix.copy(hand);
+      if(sd<0)for(const w in weapons){weapons[w].visible=w===weapon;weapons[w].matrix.copy(hand)}}       // the weapon rides in the right hand
+    const ph=V(0,A.height+16,0),headM=up.clone().multiply(T(ph)).multiply(RY(A.neck[0])).multiply(RX(-A.waist[0]*meta.headLevel+A.neck[1])).multiply(T(ph.clone().negate())).multiply(T(V(0,dy,0)));
     for(const h in heads){heads[h].visible=h===head;heads[h].matrix.copy(headM)}
-    const wM=upper.clone().multiply(move('weapon'));
-    for(const w in weapons){weapons[w].visible=w===weapon;weapons[w].matrix.copy(wM)}
     scene.updateMatrixWorld(true)}
   const times=[];
   function render(){
@@ -186,5 +185,19 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
   // blend two poses field by field (numbers and number arrays), for smooth motion between sheet poses
   const lerpPose=(A,B,t)=>{if(typeof A==='number')return A+(B-A)*t;if(Array.isArray(A))return A.map((x,i)=>lerpPose(x,B[i],t));
     if(A&&typeof A==='object'){const o={};for(const k in A)o[k]=k in B?lerpPose(A[k],B[k],t):A[k];return o}return t<.5?A:B};
-  return {canvas,W,H,SG:OY,meta,poses,POSE_NAMES,pose,render,times,lerpPose,renderer};
+  // where things are, for the pose editor: joints from the rig (legs in mech space, arms in torso space), the waist
+  // and view rotations, and a projector from mech space to pixels
+  function layout(yaw,A){const root=RX(PITCH).multiply(RY(yaw));
+    return {J:skel.fk(A),upper:upperM(A),root,toCam:v=>v.clone().applyMatrix4(root),toScreen:v=>{const c=v.clone().applyMatrix4(root);return{x:OX+(c.x-vpx)*SCALE*vz,y:OY-(c.y-vpy)*SCALE*vz,z:c.z}}}}
+  // editor: which piece is under a pixel of the last render (uses the part-group ids in the 4x buffer), and lighten pieces
+  const pickBuf=new Uint8Array(4);
+  function pick(px,py){if(px<0||py<0||px>=W||py>=H)return null;
+    renderer.readRenderTargetPixels(gbuf,Math.floor(px)*SS+SS/2,(H-1-Math.floor(py))*SS+SS/2,1,1,pickBuf);
+    return pickBuf[3]?meta.gidPiece[String(pickBuf[2])]||null:null}
+  let gHi=null;
+  function highlight(keys){if(!gHi){gHi=gMat.clone();gHi.uniforms.uHi.value=.2;for(const k of['tS','uSM','uSRange','uSTexel'])gHi.uniforms[k]=gMat.uniforms[k]}
+    const on=new Set(keys||[]);root.traverse(o=>{if(o.isMesh){const k=o.userData.key;o.material=on.has(k)||(k&&k.startsWith('weapon/')&&on.has('weapon'))||(k&&k.startsWith('head/')&&on.has('head'))?gHi:gMat}})}
+  // reload the pose file (after the editor saves)
+  const reloadPoses=async()=>{const d=await (await fetch(base+poseFile,{cache:'no-store'})).json();poses.splice(0,poses.length,...d.poses);Object.assign(data.rig.lengths,d.rig.lengths);return poses};
+  return {canvas,W,H,SG:OY,SCALE,detail,TOE_BASE,meta,data,poses,POSE_NAMES,pose,render,times,lerpPose,renderer,skel,layout,reloadPoses,pick,highlight,setView,getView,OX,OY};
 }
