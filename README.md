@@ -35,7 +35,7 @@ Needs Python 3 with `pip install numpy pillow`. Takes about 8 minutes on 4 cores
 python3 art/sprites/heron_sheet.py prototype/heron.png 120 1.1825 38
 ```
 
-Arguments: frame size (px), model scale (1.1825 ≈ 63 px tall, i.e. 6.3 px per metre), camera pitch (degrees). Add a direction (0-7) as a 5th argument to render one row only while iterating.
+Arguments: frame size (px), model scale (1.1825 ≈ 63 px tall, i.e. 6.3 px per metre), camera pitch (degrees). Poses come from `prototype/mech/heron_poses.json`. Add a direction (0-7) as a 5th argument to render one row only while iterating.
 
 ## Render a single mech
 
@@ -51,10 +51,18 @@ Press **L** in the game to switch Heron between the sprite sheet and a live 3D r
 ```
 pip install scikit-image
 python3 art/mechkit/export_mesh.py art/mechkit/specs/ac_heron.json prototype/mech
-python3 art/sprites/heron_sheet.py --poses prototype/mech/heron_poses.json
 ```
 
-Three.js r170 is bundled in `prototype/vendor/` (MIT licence alongside), so it works offline.
+## Mech editor
+
+Open http://localhost:8000/editor.html (served by `serve.py`). Pick a state (idle breathing 1-4, moving, brake, hard brake), then pose the robot. Moving covers both boosting and flying; as Heron speeds up, the game blends from idle into it, torso and arms first and legs after, so there are no in-between poses to make:
+
+- **Click a part** to select its joint and **drag it** to rotate (Shift+drag twists hips and shoulders). The panel shows just that joint's angles, with limits so knees and elbows only bend their natural way.
+- **Drag the ring on a hand or foot** to place it; the limb's angles are solved for you and lengths never change. Feet slide along the ground, Shift lifts.
+- Mirror edits, keep feet planted, compare with another state, undo/redo (Cmd+Z), arrow keys to nudge, a 3x detail view and game-size previews.
+- **Proportions** tab: pick a limb and set its bone length; it applies to every state.
+
+**Save to game** writes `prototype/mech/heron_poses.json`: joint angles for the live renderer, plus the same poses baked to joint positions for the sprite sheet. Refresh the game and press L to see them live; re-render the sprite sheet to update sprite mode.
 
 ## Next step
 
