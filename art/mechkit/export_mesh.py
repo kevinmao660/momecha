@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export a mech spec as 3D meshes for live rendering in the browser (prototype/spike3d.html).
 
-usage: python3 export_mesh.py spec.json out_dir [voxel=0.4]
+usage: python3 export_mesh.py spec.json out_dir [voxel=0.3]   (small detailed pieces use 0.6x that)
 
 The mech is split into rigid pieces the game can pose and swap at runtime:
   leg<side>/<bone>   thigh, shin, meta (hock to ball), foot; placed from the live joint positions
@@ -28,7 +28,7 @@ HEADS = ['raptor', 'raptor_v1', 'hawk', 'blade', 'hood']
 # part groups (kit grp names without the side suffix) -> bone
 LEG_BONES = {'rj': {'thigh': 'hipJ thighF thigh thighO knee kneeC', 'shin': 'shinF shin shinB',
                     'meta': 'hock hockS meta metaP', 'foot': 'foot heel'}}
-ARM_BONES = {'kite': {'ua': 'ua uaP elb', 'fa': 'fa faP hand'}}       # anything else (shoulder unit) stays on the torso
+ARM_BONES = {'kite': {'ua': 'ua uaP elb', 'fa': 'fa faP', 'hand': 'hand fing thumb'}}       # anything else (shoulder unit) stays on the torso
 import re
 def split_side(g):
     m = re.match(r'^([A-Za-z]+)(-?1)$', g); return (m.group(1), int(m.group(2))) if m else (g, 0)
@@ -100,7 +100,7 @@ def build_split(S):
     PR = list(r3d.PR)
     (c0, _), = rec['core'][:1]; (h0, h1), = rec['head']; (w0, w1), = rec['weapon']
     taken = set(range(h0, h1)) | set(range(w0, w1))
-    out = dict(upper=[], head=PR[h0:h1], weapon=PR[w0:w1], all=PR)
+    out = dict(upper=[], head=PR[h0:h1], weapon=PR[w0:w1], all=PR); toe_count = {}
     lb = {n: b for b, ns in LEG_BONES[S['ac']['legs']].items() for n in ns.split()}
     ab = {n: b for b, ns in ARM_BONES[S['ac']['arms']].items() for n in ns.split()}
     for i, p in enumerate(PR):
@@ -108,26 +108,36 @@ def build_split(S):
         name, side = split_side(p['grp'])
         if i < c0:
             if name not in lb: raise SystemExit(f'leg group {p["grp"]!r} has no bone in LEG_BONES')
-            out.setdefault(f'leg{side}/{lb[name]}', []).append(p)
+            bone = lb[name]
+            if name == 'foot' and S['ac']['legs'] == 'rj':      # each of the three toe plates is its own posable piece
+                n = toe_count[side] = toe_count.get(side, -1) + 1; bone = f'toe{n}'
+            out.setdefault(f'leg{side}/{bone}', []).append(p)
         elif name in ab: out.setdefault(f'arm{side}/{ab[name]}', []).append(p)
         else: out['upper'].append(p)
     return out
 
 
 if __name__ == '__main__':
-    spec, out = sys.argv[1], sys.argv[2]; h = float(sys.argv[3]) if len(sys.argv) > 3 else .4
+    spec, out = sys.argv[1], sys.argv[2]; h = float(sys.argv[3]) if len(sys.argv) > 3 else .3
+    fine = lambda k: h * .6 if any(t in k for t in ('/hand', '/toe', '/foot', 'head', 'weapon')) else h   # hands, toes, heads, guns
     S = json.load(open(spec)); name = os.path.splitext(os.path.basename(spec))[0]; os.makedirs(out, exist_ok=True)
+    design = copy.deepcopy(S['pose'])           # the designed stance: the rig takes its proportions from it (prototype/rig.js)
+    # build the meshes in the rig's bind pose when the pose file provides it, so the live renderer never stretches a bone
+    pf = os.path.join(out, 'heron_poses.json'); bind = None
+    if os.path.exists(pf):
+        d = json.load(open(pf))
+        if isinstance(d, dict) and d.get('bind'): bind = copy.deepcopy(d['bind']); bind.pop('yaw', None); S['pose'] = bind
     gids = {}
     def gid_for(piece_key):
         return lambda g: gids.setdefault((piece_key, g), len(gids) + 1) % 255 + 0
     base = build_split(S)
-    pieces = {k: piece(v, base['all'], gid_for(k), h) for k, v in base.items() if k.startswith(('leg', 'arm', 'upper'))}
+    pieces = {k: piece(v, base['all'], gid_for(k), fine(k)) for k, v in base.items() if k.startswith(('leg', 'arm', 'upper'))}
     for hd in HEADS:
         T = copy.deepcopy(S); T['ac']['head'] = hd; sp = build_split(T)
-        pieces['head/' + hd] = piece(sp['head'], sp['all'], gid_for('head/' + hd), h)
+        pieces['head/' + hd] = piece(sp['head'], sp['all'], gid_for('head/' + hd), fine('head'))
     for wp in WEAPONS:
         T = copy.deepcopy(S); T['ac']['weapon'] = wp; sp = build_split(T)
-        pieces['weapon/' + wp] = piece(sp['weapon'], sp['all'], gid_for('weapon/' + wp), h)
+        pieces['weapon/' + wp] = piece(sp['weapon'], sp['all'], gid_for('weapon/' + wp), fine('weapon'))
     # pack: every array 4-byte aligned in one .bin
     blob = bytearray(); layout = {}
     for k, pc in pieces.items():
@@ -143,8 +153,9 @@ if __name__ == '__main__':
                 light=S.get('L', (-.6, .45, .7)), rim=(.8, .5, -.5), thresholds=[.15, .28, .45, .66], outline='#0b0705',
                 pivots={'upper': [0, hy + 5, -1], 'head': [0, hy + 16, 0]}, headLevel=S.get('headLevel', .75),
                 default={'head': S['ac']['head'], 'weapon': S['ac']['weapon']}, legs=S['ac']['legs'], arms=S['ac']['arms'],
-                refPose=dict(S['pose'], lean=0, twist=0, roll=0),
-                heads=HEADS, weapons=WEAPONS, bin=name + '.bin', pieces=layout)
+                refPose=dict(design, lean=0, twist=0, roll=0), exportPose=bind,
+                heads=HEADS, weapons=WEAPONS, bin=name + '.bin', pieces=layout,
+                gidPiece={str(g % 255): k for (k, _), g in gids.items()})   # part-group id -> piece, for clicking parts in the editor
     open(os.path.join(out, name + '.bin'), 'wb').write(bytes(blob))
     json.dump(meta, open(os.path.join(out, name + '.json'), 'w'), indent=1)
     print(f"{name}: {sum(v['count'] for v in layout.values())} verts, {sum(v['tris'] for v in layout.values())} tris, "

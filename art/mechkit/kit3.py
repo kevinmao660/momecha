@@ -112,27 +112,35 @@ def legac_heavy(S,L):
 def legac_rj(S,L):
     """reverse joint: short forward thigh, backward-folded shin to a raised hock, long metatarsus, splayed toes"""
     sd,hip,ball,fwd=L['sd'],L['hip'],L['ball'],L['fwd'];side=sd;out=V3(side,0,0);side_v=_n.cross(V3(0,1,0),fwd)
-    hy=hip[1];knee=hip+V3(side*.8,-hy*.3,0)+fwd*9;hock=V3(ball[0],hy*.46,ball[2])-fwd*7
+    hy=hip[1];ko=V3(side*.8,-hy*.3,0)+fwd*9
+    if L.get('thighSwing',0):ko=rotm(0,-D(L['thighSwing']))@ko          # swing the thigh forward (+) / back about the hip
+    knee=hip+ko;hock=V3(ball[0],hy*.46,ball[2])-fwd*7
+    if 'rjKnee' in L:knee,hock=V3(*L['rjKnee']),V3(*L['rjHock'])      # exact joints from the rig (prototype/rig.js)
+    lf=V3(*L['legFwd']) if 'legFwd' in L else fwd                        # the leg's own forward; the foot keeps fwd
     grp('hipJ%d'%side);drum(hip,(1,0,0),2.6,2.2)
     tu=(knee-hip)/_n.linalg.norm(knee-hip)
     grp('thighF%d'%side);strut(hip,knee,1.8)
     grp('thigh%d'%side);shell(hip+tu*1.5,knee-tu*1.6,V3(0,1,.2),2.4,3.0,1.4,1.7,'A',fo=.4,front=.9)
     grp('thighO%d'%side);plate(hip+tu*4.5+out*3.3+V3(0,.5,0),_orient(tu,out),[(-2,-4),(2.6,-4.5),(2.6,3),(-1,6)],.45,'J',bev=.4,ridge=12)
     grp('knee%d'%side);drum(knee,(1,0,0),2.4,2.6)
-    grp('kneeC%d'%side);plate(knee+fwd*2.2+V3(0,.6,0),_orient(V3(0,1,0)-fwd*.4,fwd),[(-2.4,-2.6),(2.4,-2.6),(2.2,2.4),(0,5.5),(-2.2,2.4)],.6,'A',bev=.5,ridge=18)
+    grp('kneeC%d'%side);plate(knee+lf*2.2+V3(0,.6,0),_orient(V3(0,1,0)-lf*.4,lf),[(-2.4,-2.6),(2.4,-2.6),(2.2,2.4),(0,5.5),(-2.2,2.4)],.6,'A',bev=.5,ridge=18)
     su=(hock-knee)/_n.linalg.norm(hock-knee)
-    grp('shinF%d'%side);strut(knee,hock,1.0);strut(knee+V3(0,-1.5,0),hock+V3(0,1.8,0)+fwd*1.2,.6,'J')
-    grp('shin%d'%side);shell(knee+su*1.8,hock-su*2,V3(0,-1,0)+fwd*.2,2.2,2.8,.9,1.1,'A',fo=.4,front=.9)
-    grp('shinB%d'%side);plate(knee+su*7+V3(0,2.6,0)-fwd*.4,_orient(su,V3(0,1,0)-fwd*.3),[(-2.2,-5),(2.2,-5),(1.6,6),(0,9),(-1.6,6)],.4,'J',bev=.4,ridge=16)
+    grp('shinF%d'%side);strut(knee,hock,1.0);strut(knee+V3(0,-1.5,0),hock+V3(0,1.8,0)+lf*1.2,.6,'J')
+    grp('shin%d'%side);shell(knee+su*1.8,hock-su*2,V3(0,-1,0)+lf*.2,2.2,2.8,.9,1.1,'A',fo=.4,front=.9)
+    grp('shinB%d'%side);plate(knee+su*7+V3(0,2.6,0)-lf*.4,_orient(su,V3(0,1,0)-lf*.3),[(-2.2,-5),(2.2,-5),(1.6,6),(0,9),(-1.6,6)],.4,'J',bev=.4,ridge=16)
     grp('hock%d'%side);drum(hock,(1,0,0),1.9,2)
-    grp('hockS%d'%side);plate(hock-fwd*2.2+V3(0,1,0),_orient(-fwd+V3(0,.6,0),-fwd+V3(0,-.6,0)),[(-1.2,-1),(1.2,-1),(0,5.5)],.4,'A',bev=.3,ridge=20)
+    grp('hockS%d'%side);plate(hock-lf*2.2+V3(0,1,0),_orient(-lf+V3(0,.6,0),-lf+V3(0,-.6,0)),[(-1.2,-1),(1.2,-1),(0,5.5)],.4,'A',bev=.3,ridge=20)
     mu=(ball+V3(0,1,0)-hock);mu/=_n.linalg.norm(mu)
-    grp('meta%d'%side);shell(hock+mu*1,ball+V3(0,1.2,0),fwd,1.1,1.4,.8,1.0,'J',front=.5)
-    grp('metaP%d'%side);plate(hock+mu*5+fwd*2,_orient(mu,fwd),[(-1.6,-3),(1.6,-3),(1.4,3),(0,4.4),(-1.4,3)],.35,'A',bev=.3,ridge=18)
-    grp('foot%d'%side)
-    for k,a in((-1,-24),(0,0),(1,24)):
-        r=D(a);d=fwd*math.cos(r)+side_v*math.sin(r);plate(ball+d*3.6+V3(0,.9,0),_orient(d,V3(0,1,0)),[(-1.1,-3.5),(1.1,-3.5),(.8,2.6),(0,4.2),(-.8,2.6)],.75,'A' if k==0 else 'J',bev=.5,ridge=16)
+    grp('meta%d'%side);shell(hock+mu*1,ball+V3(0,1.2,0),lf,1.1,1.4,.8,1.0,'J',front=.5)
+    grp('metaP%d'%side);plate(hock+mu*5+lf*2,_orient(mu,lf),[(-1.6,-3),(1.6,-3),(1.4,3),(0,4.4),(-1.4,3)],.35,'A',bev=.3,ridge=18)
+    f0=len(PR);grp('foot%d'%side)
+    toes=L.get('toes') or [[0,0]]*3;root=ball+V3(0,.9,0)
+    for i,(k,a) in enumerate(((-1,-24),(0,0),(1,24))):
+        turn,curl=toes[i];r=D(a+turn);d=fwd*math.cos(r)+side_v*math.sin(r);up=V3(0,1,0)
+        if curl:c=D(curl);d,up=d*math.cos(c)-up*math.sin(c),up*math.cos(c)+d*math.sin(c)   # curl: tip down
+        plate(root+d*3.6,_orient(d,up),[(-1.1,-3.5),(1.1,-3.5),(.8,2.6),(0,4.2),(-.8,2.6)],.75,'A' if k==0 else 'J',bev=.5,ridge=16)
     grp('heel%d'%side);plate(ball-fwd*2.8+V3(0,.8,0),_orient(-fwd,V3(0,1,0)),[(-1,-1.5),(1,-1.5),(0,3)],.7,'J',bev=.4,ridge=16)
+    if L.get('footPitch',0):xform(PR[f0:],ball,_rotax(side_v,-L['footPitch']))   # tilt the foot about the ball, toes up +
 # ================= CORE =================
 def coreac_layer(S,hy):
     """layered chest: wide faceted upper hull narrowing to the waist, a forward prow, V-collar plates,
@@ -236,6 +244,25 @@ def headac_raptor(S,hy):
         grp('cheek%d'%sd);plate(P(1.95*sd,-.55,1.5),_orient(V3(.12*sd,.18,1),V3(sd,-.25,0)),[(-.9,-2.6),(.9,-2.6),(.7,1.8),(0,3.0),(-.7,1.8)],.22,'J',bev=.16,ridge=12)
         grp('crest%d'%sd);plate(P(.9*sd,2.0,-1.4),_orient(V3(.3*sd,.5,-1),V3(sd,.4,0)),[(-.6,-1.4),(.6,-1.4),(.2,2.4),(0,5),(-.2,2.4)],.2,'J',bev=.15,ridge=12)
 # ================= ARMS (shoulder unit + arm) =================
+def _rotax(axis,deg):
+    """rotation matrix about an axis (Rodrigues), degrees"""
+    k=_n.array(axis,float);k/=_n.linalg.norm(k);t=D(deg);K=_n.array([[0,-k[2],k[1]],[k[2],0,-k[0]],[-k[1],k[0],0]])
+    return _n.eye(3)+math.sin(t)*K+(1-math.cos(t))*K@K
+def hand3(ha,u,s,f,sd,grip,k=1.):
+    """articulated hand: palm toward the body, back-of-hand plate, three two-segment fingers and a thumb.
+    grip: finger curl in degrees (relaxed ~30, holding a weapon ~85). k scales it for heavier arms."""
+    g=-sd*s;w=f                                   # g: palm normal (inward); w: across the knuckles
+    grp('hand%d'%sd)
+    hullp([ha+u*a+w*sw*ww*k+g*sg*.7*k for a,ww in((-.4,1.2),(2.0,1.1)) for sw in(-1,1) for sg in(-1,1)],'F')
+    plate(ha+u*.9*k-g*.8*k,_orient(u,-g),[(-1.1*k,-1.3*k),(1.1*k,-1.3*k),(1*k,1.3*k),(-1*k,1.3*k)],.25*k,'J',bev=.2,ridge=10)
+    grp('fing%d'%sd)
+    c1=D(grip);c2=D(grip*1.1)
+    for wp in(-.8,0,.8):
+        b=ha+u*2.1*k+w*wp*k;d1=u*math.cos(c1)+g*math.sin(c1);p1=b+d1*1.5*k;d2=u*math.cos(c1+c2)+g*math.sin(c1+c2)
+        ctube(b,p1,(.34*k,.3*k),'J',ch=.12);ctube(p1,p1+d2*1.2*k,(.3*k,.26*k),'J',ch=.1)
+    grp('thumb%d'%sd)
+    tb=ha+u*.6*k+w*1.1*k+g*.4*k;dt=u*.6+g*.8+w*.3;dt=dt/_n.linalg.norm(dt)
+    ctube(tb,tb+dt*1.6*k,(.36*k,.32*k),'J',ch=.12)
 def armac_kite(S,A):
     """kite pauldron: faceted hull flaring up and out to a point, top fin plate, lower lip; slim frame upper arm; boxy tapered forearm"""
     sd,sh,el,ha=A['sd'],A['sh'],A['el'],A['ha'];hy=A['hy'];o=V3(sd,0,0)
@@ -252,7 +279,8 @@ def armac_kite(S,A):
     u,s,f=frame_at(el,ha)
     grp('fa%d'%sd);shell(el+u*.6,ha-u*1.6,f,2.0,2.3,1.1,1.3,'A',front=.6)
     grp('faP%d'%sd);plate(el+u*3.4+s*sd*2.0,_orient(u,s*sd),[(-1.8,-4),(1.8,-3.2),(1.6,3),(0,4.4),(-1.6,3)],.4,'J',bev=.35,ridge=14)
-    grp('hand%d'%sd);hullp([ha+u*-.6+s*1.4+f*1.4,ha+u*-.6-s*1.4+f*1.4,ha+u*-.6+s*1.4-f*1.4,ha+u*-.6-s*1.4-f*1.4,ha+u*2+s*1.2+f*1.6,ha+u*2-s*1.2+f*1.6,ha+u*2.4+s*1.1-f*1,ha+u*2.4-s*1.1-f*1],'F')
+    h0=len(PR);hand3(ha,u,s,f,sd,85 if A.get('weapon') else 30)
+    if A.get('wrist') and any(A['wrist']):xform(PR[h0:],ha,_rotax(s,A['wrist'][0])@_rotax(f,A['wrist'][1]))   # wrist bend / turn
 def armac_heavy(S,A):
     """heavy: stacked rectangular pauldron (3 shingles), thick faceted forearm with outer shield"""
     sd,sh,el,ha=A['sd'],A['sh'],A['el'],A['ha'];hy=A['hy']
@@ -270,7 +298,8 @@ def armac_heavy(S,A):
     grp('fa%d'%sd);shell(el+u*.6,ha-u*1.6,f,2.8,3.0,1.6,1.8,'A',front=.7)
     grp('faP%d'%sd);plate(el+u*4+s*sd*2.9,_orient(u,s*sd),[(-2.6,-4.6),(2.6,-4.6),(2.4,3.6),(0,5.4),(-2.4,3.6)],.5,'J',bev=.45,ridge=12)
     grp('faV%d'%sd);vent(el+u*4.5+f*2.9,_orient(u,f),1.6,1.8,3,.45,mat='T')
-    grp('hand%d'%sd);hullp([ha+u*-.6+s*1.8+f*1.8,ha+u*-.6-s*1.8+f*1.8,ha+u*-.6+s*1.8-f*1.8,ha+u*-.6-s*1.8-f*1.8,ha+u*2.4+s*1.5+f*1.8,ha+u*2.4-s*1.5+f*1.8,ha+u*2.8+s*1.4-f*1.2,ha+u*2.8-s*1.4-f*1.2],'F')
+    h0=len(PR);hand3(ha,u,s,f,sd,85 if A.get('weapon') else 30,1.3)
+    if A.get('wrist') and any(A['wrist']):xform(PR[h0:],ha,_rotax(s,A['wrist'][0])@_rotax(f,A['wrist'][1]))   # wrist bend / turn
 # ================= BACK =================
 def backac_pylons(S,hy):
     """two long tapered blade pylons on drum mounts, angled up and out"""
@@ -309,14 +338,15 @@ def build_ac(S):
             kf=P.get('kneeFollow',1.0)*(ank[2]-(zc-P.get('ankBack',1.5)))
             knee=hip+V3(side*P.get('kneeOut',1.0),kn[1]-hy,kn[2]+dz+kf)
         else:knee=ik2(hip,ank,L1,L2,V3(*leg.get('bend',(sx*.2,0,1))))
-        SLOTS3['legs'][sl['legs']](S,dict(sd=side,hip=hip,knee=knee,ank=ank,ball=ball,fwd=fwd))
+        SLOTS3['legs'][sl['legs']](S,dict(sd=side,hip=hip,knee=knee,ank=ank,ball=ball,fwd=fwd,thighSwing=leg.get('thighSwing',0),toes=leg.get('toes'),**{k:leg[k] for k in('rjKnee','rjHock','legFwd','footPitch') if k in leg}))
     n0=len(PR)
     SLOTS3['core'][sl['core']](S,hy);h0=len(PR);SLOTS3['head'][sl['head']](S,hy)
-    xform(PR[h0:],(0,hy+16,0),rotm(0,-D(P.get('lean',0))*S.get('headLevel',.75)))   # head counter-pitches to keep looking ahead
+    # head counter-pitches to keep looking ahead, plus the pose's own head turn / tilt (down +)
+    xform(PR[h0:],(0,hy+16,0),rotm(D(P.get('headYaw',0)),-D(P.get('lean',0))*S.get('headLevel',.75)+D(P.get('headPitch',0))))
     SLOTS3['back'][sl['back']](S,hy)
     for sd,arm in((-1,P['armN']),(1,P['armF'])):
         sh=V3(11.5*sd,hy+14,0);el=sh+V3(*arm['elbow']);ha=sh+V3(*arm['hand'])
-        SLOTS3['arms'][sl['arms']](S,dict(sd=sd,sh=sh,el=el,ha=ha,hy=hy))
+        SLOTS3['arms'][sl['arms']](S,dict(sd=sd,sh=sh,el=el,ha=ha,hy=hy,weapon=bool(arm.get('weapon')),wrist=arm.get('wrist')))
         if arm.get('weapon'):
             d=V3(*arm.get('aim',(0,-.4,1)));d/=_n.linalg.norm(d);SLOTS3['weapon'][arm['weapon'] if isinstance(arm['weapon'],str) else sl['weapon']](S,ha,d,sd)
     R=rotm(D(P.get('twist',0)),D(P.get('lean',0)),D(P.get('roll',0)))
