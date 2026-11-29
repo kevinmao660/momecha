@@ -31,7 +31,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 <div class="ap">AP 8,620<i></i></div>
 <div class="ver" id="ver"></div>
 <div class="coords" id="coords"></div>
-<div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: sprites / live 3D</div>
+<div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: live 3D / sprites</div>
 <div class="spd" id="spd"></div>
 </div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
@@ -43,9 +43,10 @@ createLiveMech().then(m=>{m.blendMove=blendMove;window.momechaLive=m}).catch(e=>
 </script>
 <script>
 // Bump on every change so it's easy to see which build is running (shown top centre).
-const VERSION='0.8.1';
+const VERSION='0.9.0';
 {
-let liveOn=new URLSearchParams(location.search).get('live')==='1';
+// live 3D is the default; the sprite sheet shows while it loads, if WebGL is unavailable, or with L / ?live=0
+let liveOn=new URLSearchParams(location.search).get('live')!=='0';
 const showVer=()=>document.getElementById('ver').textContent='v'+VERSION+(liveOn?' · live 3D':' · sprites');showVer();
 // Scale: about 6.3 px per metre (K = 1.375 x the original 4.6). Every size below is written in the original
 // pixel units and passed through k(), so proportions hold; 1-px lines stay 1 px, which is where the extra detail comes from.

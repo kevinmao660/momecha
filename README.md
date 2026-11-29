@@ -25,7 +25,7 @@ python3 prototype/serve.py
 
 The version number at the top centre of the game changes with every update, so you can tell which build you're looking at.
 
-Controls: WASD / arrows to boost, Shift to quick boost, Space to take off or land, click to fly there, L to switch sprites / live 3D. Left alone, it patrols on autopilot.
+Controls: WASD / arrows to boost, Shift to quick boost, Space to take off or land, click to fly there, L to switch between live 3D (default) and the pre-rendered sprites. Left alone, it patrols on autopilot.
 
 ## Re-render the Heron sprite sheet
 
@@ -46,7 +46,7 @@ python3 art/mechkit/mech3.py art/mechkit/specs/ac_heron.json out/ clay     # smo
 
 ## Live 3D spike
 
-Press **L** in the game to switch Heron between the sprite sheet and a live 3D render (`prototype/live3d.js`) that turns smoothly and blends between poses. `prototype/spike3d.html` (open http://localhost:8000/spike3d.html) shows the live render next to the sprite sheet for any of the 16 poses and 8 directions, with spin, torso lean, swappable heads and weapons, a pixel-match score and the render time. The meshes come from the same parts as the sprites, and the poses from the sheet script:
+The game draws Heron live in 3D by default (`prototype/live3d.js`), turning smoothly and blending between poses; press **L** for the pre-rendered sprite sheet. `prototype/spike3d.html` (open http://localhost:8000/spike3d.html) shows the live render next to the sprite sheet for any of the 16 poses and 8 directions, with spin, torso lean, swappable heads and weapons, a pixel-match score and the render time. The meshes come from the same parts as the sprites, and the poses from the sheet script:
 
 ```
 pip install scikit-image
