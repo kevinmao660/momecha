@@ -1,6 +1,6 @@
 # momecha
 
-A top-down pixel-art mech game set in a ruined night city. Long-term goal: a web-first online game with thousands of players. First milestone: a single-player game that teaches the basics.
+A web-first, online open-world pixel-art mech game. Build your mech from parts, explore, fight, and trade, with endless AI-generated loot in every rarity tier. The first zone is a ruined wasteland city at night. The design is in [`docs/`](docs/README.md).
 
 ![Heron](art/renders/heron.png)
 
@@ -8,6 +8,7 @@ A top-down pixel-art mech game set in a ruined night city. Long-term goal: a web
 
 | Path | What it is |
 |---|---|
+| `docs/` | Game design: vision, mechs and loot, world, art direction, tech, open questions. |
 | `prototype/` | The playable mockup: one HTML file, plain JavaScript + canvas, no build step. Heron flies around the Dry Canal District. |
 | `art/mechkit/` | Python mech kit: a small SDF raymarch renderer (`r3d.py`), the part library and mech specs (`specs/*.json`). Builds 3D mechs from parts and renders them to quantized pixel sprites (`mech3.py`). `kit3.py` is the current part set; it layers on `kit.py` (shared helpers) and `kit2.py` (weapons). |
 | `art/mechkit/export_mesh.py` | Exports a mech as swappable 3D mesh pieces (legs, upper body, each head, each weapon) for the live renderer. |
@@ -64,7 +65,3 @@ Open http://localhost:8000/editor.html (served by `serve.py`). Pick a state (idl
 - **Proportions** tab: pick a limb and set its bone length; it applies to every state.
 
 **Save to game** writes `prototype/mech/heron_poses.json`: joint angles for the live renderer, plus the same poses baked to joint positions for the sprite sheet. Refresh the game and press L to see them live; re-render the sprite sheet to update sprite mode.
-
-## Next step
-
-Port `prototype/` to TypeScript + Phaser 3 + Vite (see `CLAUDE.md`).
