@@ -11,6 +11,7 @@ A top-down pixel-art mech game set in a ruined night city. Long-term goal: a web
 | `prototype/` | The playable mockup: one HTML file, plain JavaScript + canvas, no build step. Heron flies around the Dry Canal District. |
 | `art/mechkit/` | Python mech kit: a small SDF raymarch renderer (`r3d.py`), the part library and mech specs (`specs/*.json`). Builds 3D mechs from parts and renders them to quantized pixel sprites (`mech3.py`). `kit3.py` is the current part set; it layers on `kit.py` (shared helpers) and `kit2.py` (weapons). |
 | `art/mechkit/export_mesh.py` | Exports a mech as swappable 3D mesh pieces (legs, upper body, each head, each weapon) for the live renderer. |
+| `art/sprites/icon.py` | Renders the website icon (Heron's head) into `prototype/icons/` and `prototype/favicon.ico`. |
 | `art/sprites/heron_sheet.py` | Poses Heron 16 ways x 8 directions and renders the game sprite sheet. |
 | `art/renders/` | Reference renders of the four study mechs (Heron, Vane, Bastion, Lance). |
 

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>momecha</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png"><link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -43,7 +44,7 @@ createLiveMech().then(m=>{m.blendMove=blendMove;window.momechaLive=m}).catch(e=>
 </script>
 <script>
 // Bump on every change so it's easy to see which build is running (shown top centre).
-const VERSION='0.9.0';
+const VERSION='0.9.1';
 {
 // live 3D is the default; the sprite sheet shows while it loads, if WebGL is unavailable, or with L / ?live=0
 let liveOn=new URLSearchParams(location.search).get('live')!=='0';
