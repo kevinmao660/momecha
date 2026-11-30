@@ -41,4 +41,4 @@ Tons of enemies, projectiles and effects on screen at once, in a browser, from t
 - **Spatial hashing** for collisions and queries (hits, nearby targets), so cost grows with what's nearby, not with the whole world.
 - **Fixed simulation tick,** decoupled from the render frame rate; the renderer interpolates between ticks. The game itself still draws at full frame rate.
 - **Small download.** Load a small core at start and fetch meshes, sprite sheets and catalog data as they're needed: every extra megabyte loses players.
-- **Measure early:** the TypeScript port includes a stress scene (many AI mechs across several builds, thousands of projectiles) that finds how many enemy mechs and distinct builds fit on screen with a frame-time readout, so regressions show up before content does.
+- **Measure early:** a stress scene (many AI mechs across several builds, thousands of projectiles) finds how many enemy mechs and distinct builds fit on screen with a frame-time readout, so regressions show up before content does.
