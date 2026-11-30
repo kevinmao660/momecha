@@ -16,7 +16,7 @@ select,input[type=range]{width:100%}
 .stat{color:#9fc2bd;font-variant-numeric:tabular-nums}
 .err{color:#ff8a7a}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+
 </head><body>
 <h1>Live 3D render vs sprite sheet <span id="ver"></span></h1>
 <div class="row">
@@ -40,7 +40,7 @@ const VERSION='spike-0.8';
 document.getElementById('ver').textContent=VERSION;
 const stat=document.getElementById('stat');
 addEventListener('error',e=>{stat.innerHTML=`<span class="err">${e.message}</span>`});
-import {createLiveMech} from './live3d.js';
+import {createLiveMech} from './src/mech/live3d.js';
 const live=await createLiveMech({canvas:document.getElementById('live')});
 const {W,H,meta,poses,POSE_NAMES,pose,render,times}=live;
 // UI

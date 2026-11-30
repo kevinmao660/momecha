@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>momecha</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png"><link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png"><link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#030a0c}
+body{display:grid;place-items:center}
+/* the game screen: 16:9, as large as the window allows, letterboxed */
+.screen{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;background:#061114;overflow:hidden}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;touch-action:none;outline:none}
+.hud{position:absolute;inset:0;pointer-events:none;font-family:"Chakra Petch",sans-serif;color:#e6ede8;text-shadow:0 1px 0 #0009}
+.zone{position:absolute;left:clamp(10px,2.2vw,22px);top:clamp(8px,2vw,18px)}
+.zone b{display:block;font-size:clamp(14px,1.9vw,20px);font-weight:600;letter-spacing:.02em}
+.zone span{font-size:clamp(11px,1.3vw,13px);color:#9fc2bd}
+.ap{position:absolute;right:clamp(10px,2.2vw,22px);top:clamp(10px,2.2vw,20px);width:clamp(110px,18vw,190px);font-size:clamp(11px,1.3vw,13px);text-align:right}
+.ap i{display:block;height:4px;margin-top:5px;background:#ffffff1f;border-radius:2px;overflow:hidden}
+.ap i::after{content:"";display:block;height:100%;width:86%;background:linear-gradient(90deg,#ffb26b,#ffd59a)}
+.hint{position:absolute;left:50%;bottom:clamp(8px,2vw,16px);transform:translateX(-50%);font-size:clamp(11px,1.3vw,13px);color:#cfe2de;background:#06111499;padding:4px 10px;border-radius:999px;white-space:nowrap;transition:opacity .8s}
+.hint.off{opacity:0}
+.spd{position:absolute;right:clamp(10px,2.2vw,22px);bottom:clamp(8px,2vw,16px);font-size:clamp(11px,1.3vw,13px);color:#9fc2bd;text-align:right;font-variant-numeric:tabular-nums}.spd b{color:#e8f6ff;font-size:clamp(14px,1.9vw,20px)}.spd.ab b{color:#7cc4ff}
+.ver{position:absolute;left:50%;top:clamp(8px,1.6vw,14px);transform:translateX(-50%);font-size:clamp(10px,1.2vw,12px);color:#9fc2bd;background:#06111499;padding:2px 8px;border-radius:999px;letter-spacing:.04em}
+.coords{position:absolute;left:clamp(10px,2.2vw,22px);bottom:clamp(8px,2vw,16px);font-size:clamp(10px,1.2vw,12px);color:#7fa7a1}
+@media(prefers-reduced-motion:reduce){.hint{transition:none}}
+</style></head><body>
+<div class="screen" id="screen">
+<canvas id="c" width="1408" height="792" aria-label="Pixel art game view: a white mech flies through a ruined night city"></canvas>
+<div class="hud" aria-hidden="true">
+<div class="zone"><b>Dry Canal District</b><span>Sector 07 · no signal</span></div>
+<div class="ap">AP 8,620<i></i></div>
+<div class="ver" id="ver"></div>
+<div class="coords" id="coords"></div>
+<div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: live 3D / sprites · P: stepped / smooth · [ ]: animation rate</div>
+<div class="spd" id="spd"></div>
+</div></div>
+<script type="module" src="./src/main.ts"></script>
+</body></html>

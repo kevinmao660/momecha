@@ -6,7 +6,7 @@ The map is the whole world: one large, continuous open world for exploration, co
 
 ## The wasteland city (first zone)
 
-The first zone is a ruined city wasteland at night: broken roads, collapsed and half-lit buildings, wrecked cars, rubble, girders and fires. The prototype's procedurally seeded Dry Canal District is this zone.
+The first zone is a ruined city wasteland at night: broken roads, collapsed and half-lit buildings, wrecked cars, rubble, girders and fires. The game's procedurally seeded Dry Canal District is this zone.
 
 Mechs can fly over low obstacles (cars, lamps, rubble) but not over buildings, so the city's layout still shapes movement and fights.
 

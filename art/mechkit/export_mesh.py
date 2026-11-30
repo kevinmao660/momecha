@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export a mech spec as 3D meshes for live rendering in the browser (prototype/spike3d.html).
+"""Export a mech spec as 3D meshes for live rendering in the browser (game/src/mech/live3d.js; compare in game/spike3d.html).
 
 usage: python3 export_mesh.py spec.json out_dir [voxel=0.3]   (small detailed pieces use 0.6x that)
 
@@ -121,7 +121,7 @@ if __name__ == '__main__':
     spec, out = sys.argv[1], sys.argv[2]; h = float(sys.argv[3]) if len(sys.argv) > 3 else .3
     fine = lambda k: h * .6 if any(t in k for t in ('/hand', '/toe', '/foot', 'head', 'weapon')) else h   # hands, toes, heads, guns
     S = json.load(open(spec)); name = os.path.splitext(os.path.basename(spec))[0]; os.makedirs(out, exist_ok=True)
-    design = copy.deepcopy(S['pose'])           # the designed stance: the rig takes its proportions from it (prototype/rig.js)
+    design = copy.deepcopy(S['pose'])           # the designed stance: the rig takes its proportions from it (game/src/mech/rig.js)
     # build the meshes in the rig's bind pose when the pose file provides it, so the live renderer never stretches a bone
     pf = os.path.join(out, 'heron_poses.json'); bind = None
     if os.path.exists(pf):

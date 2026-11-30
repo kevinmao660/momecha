@@ -115,7 +115,7 @@ def legac_rj(S,L):
     hy=hip[1];ko=V3(side*.8,-hy*.3,0)+fwd*9
     if L.get('thighSwing',0):ko=rotm(0,-D(L['thighSwing']))@ko          # swing the thigh forward (+) / back about the hip
     knee=hip+ko;hock=V3(ball[0],hy*.46,ball[2])-fwd*7
-    if 'rjKnee' in L:knee,hock=V3(*L['rjKnee']),V3(*L['rjHock'])      # exact joints from the rig (prototype/rig.js)
+    if 'rjKnee' in L:knee,hock=V3(*L['rjKnee']),V3(*L['rjHock'])      # exact joints from the rig (game/src/mech/rig.js)
     lf=V3(*L['legFwd']) if 'legFwd' in L else fwd                        # the leg's own forward; the foot keeps fwd
     grp('hipJ%d'%side);drum(hip,(1,0,0),2.6,2.2)
     tu=(knee-hip)/_n.linalg.norm(knee-hip)

@@ -1,20 +1,23 @@
 // Live pixel-art mech renderer (Three.js). Draws a mech from its exported 3D pieces into a small canvas that looks like
 // the sprite pipeline's output (art/mechkit/mech3.py): same camera, palette ramps, shading formula, cleanup and outline.
-// Used by spike3d.html (side-by-side with the sprite sheet) and by the game (index.html, L key).
-//   const m = await createLiveMech({canvas});  m.pose(yawDeg, poseDict, head, weapon);  m.render();
+// Used by spike3d.html (side-by-side with the sprite sheet), the pose editor, and the game.
+//   standalone (own canvas):  const m = await createLiveMech({canvas});  m.pose(yawDeg, poseDict, head, weapon);  m.render();
+//   in the game (shared renderer): createLiveMech({renderer, timing:false}) and m.render(target) draws into a W x H
+//   render target, which the world then draws as a sprite (nothing is copied back to the CPU).
 // Meshes come from art/mechkit/export_mesh.py; poses (joint angles) from prototype/mech/heron_poses.json, edited in editor.html.
 import * as THREE from 'three';
 import {createRig,frameAt} from './rig.js';
 // detail: pixel density relative to the game (1 = game sprites; the pose editor uses 2-3 for close work)
 // data: share one pose file between several renderers (the editor's big view and its game-size previews)
-export async function createLiveMech({canvas=document.createElement('canvas'),base='mech/',name='ac_heron',poseFile='heron_poses.json',detail=1,data:sharedData=null}={}){
+// renderer: share an existing WebGLRenderer (the game's); timing: wait for the GPU after each render to measure it
+export async function createLiveMech({canvas=document.createElement('canvas'),renderer:shared=null,timing=true,base='mech/',name='ac_heron',poseFile='heron_poses.json',detail=1,data:sharedData=null}={}){
   // same camera as the sprite renderer (mech3.sprite via heron_sheet.py): 120 px frame, ground at y=106, 1.1825 px per unit, 38° pitch
   const W=Math.round(120*detail),H=W,OX=60*detail,OY=106*detail,SCALE=1.1825*detail,PITCH=38,IYAW=-35,SS=4,D=Math.PI/180;
   const meta=await (await fetch(base+name+'.json',{cache:'no-store'})).json();
   const buf=await (await fetch(base+meta.bin,{cache:'no-store'})).arrayBuffer();
 
-  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:true,preserveDrawingBuffer:true});
-  renderer.setPixelRatio(1);renderer.setSize(W,H,false);
+  const renderer=shared||new THREE.WebGLRenderer({canvas,antialias:false,alpha:true,preserveDrawingBuffer:true});
+  if(!shared){renderer.setPixelRatio(1);renderer.setSize(W,H,false)}
   // pass 1: a 4x supersampled buffer of material, shade value, part group and AO per sample (plus depth)
   const gbuf=new THREE.WebGLRenderTarget(W*SS,H*SS,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthTexture:new THREE.DepthTexture(W*SS,H*SS)});
   const NEAR=1,FAR=400,SHADOW=1024;
@@ -175,13 +178,14 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
     for(const h in heads){heads[h].visible=h===head;heads[h].matrix.copy(headM)}
     scene.updateMatrixWorld(true)}
   const times=[];
-  function render(){
+  // target: a render target to draw into (null: the renderer's canvas)
+  function render(target=null){
     const t0=performance.now();
     scene.overrideMaterial=depthOnly;renderer.setRenderTarget(sTarget);renderer.clear();renderer.render(scene,sCam);scene.overrideMaterial=null;
     renderer.setRenderTarget(gbuf);renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,cam);
     postPass(classify,cellsA);clean.uniforms.tC.value=cellsA.texture;postPass(clean,cellsB);clean.uniforms.tC.value=cellsB.texture;postPass(clean,cellsA);
-    finalMat.uniforms.tC.value=cellsA.texture;renderer.setRenderTarget(null);renderer.clear();postPass(finalMat,null);
-    renderer.getContext().finish();times.push(performance.now()-t0);if(times.length>60)times.shift()}
+    finalMat.uniforms.tC.value=cellsA.texture;renderer.setRenderTarget(target);renderer.clear();postPass(finalMat,target);
+    if(timing){renderer.getContext().finish();times.push(performance.now()-t0);if(times.length>60)times.shift()}}
   // blend two poses field by field (numbers and number arrays), for smooth motion between sheet poses
   const lerpPose=(A,B,t)=>{if(typeof A==='number')return A+(B-A)*t;if(Array.isArray(A))return A.map((x,i)=>lerpPose(x,B[i],t));
     if(A&&typeof A==='object'){const o={};for(const k in A)o[k]=k in B?lerpPose(A[k],B[k],t):A[k];return o}return t<.5?A:B};
@@ -199,5 +203,5 @@ export async function createLiveMech({canvas=document.createElement('canvas'),ba
     const on=new Set(keys||[]);root.traverse(o=>{if(o.isMesh){const k=o.userData.key;o.material=on.has(k)||(k&&k.startsWith('weapon/')&&on.has('weapon'))||(k&&k.startsWith('head/')&&on.has('head'))?gHi:gMat}})}
   // reload the pose file (after the editor saves)
   const reloadPoses=async()=>{const d=await (await fetch(base+poseFile,{cache:'no-store'})).json();poses.splice(0,poses.length,...d.poses);Object.assign(data.rig.lengths,d.rig.lengths);return poses};
-  return {canvas,W,H,SG:OY,SCALE,detail,TOE_BASE,meta,data,poses,POSE_NAMES,pose,render,times,lerpPose,renderer,skel,layout,reloadPoses,pick,highlight,setView,getView,OX,OY};
+  return {canvas:shared?null:canvas,W,H,SG:OY,SCALE,detail,TOE_BASE,meta,data,poses,POSE_NAMES,pose,render,times,lerpPose,renderer,skel,layout,reloadPoses,pick,highlight,setView,getView,OX,OY};
 }

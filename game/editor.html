@@ -38,7 +38,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin:4px 0}
 .tree button:hover{background:#14292d}.tree button.on{background:#2c5a60;color:#fff}.tree .grp{color:#7fa7a1;font-size:11px;margin:8px 0 2px;text-transform:uppercase;letter-spacing:.06em}
 kbd{background:#14292d;border:1px solid #2c4a4f;border-radius:3px;padding:0 4px;font-size:11px}
 </style>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+
 </head><body>
 <header>
   <h1>Mech editor <span id="ver"></span></h1>
@@ -64,8 +64,8 @@ kbd{background:#14292d;border:1px solid #2c4a4f;border-radius:3px;padding:0 4px;
 </main>
 <script type="module">
 import * as THREE from 'three';
-import {createLiveMech} from './live3d.js';
-import {LIMITS,LENGTHS,ballRot,fromEuler,deriveSheet,MOVE} from './rig.js';
+import {createLiveMech} from './src/mech/live3d.js';
+import {LIMITS,LENGTHS,ballRot,fromEuler,deriveSheet,MOVE} from './src/mech/rig.js';
 const VERSION='editor-1.2';
 const $=id=>document.getElementById(id);$('ver').textContent=VERSION;
 const status=(t,c='')=>{$('status').textContent=t;$('status').className=c};
