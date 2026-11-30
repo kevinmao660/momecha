@@ -118,6 +118,8 @@ export async function createLiveMech({canvas=document.createElement('canvas'),re
         }
         gl_FragColor=vec4(mt>=7?uPal[mt*5+1]:uPal[mt*5+clamp(l,0,4)],1.);
       }`});
+  // repaint: ramps is a full palette (one 5-colour ramp per material, as meta.palette); null restores the mech's own
+  function setPalette(ramps=null){let i=0;for(const r of ramps||meta.palette)for(let j=0;j<5;j++)pal[i++].copy(hex(r[j]))}
   const postScene=new THREE.Scene(),postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),classify);postScene.add(quad);
   function postPass(mat,target){quad.material=mat;renderer.setRenderTarget(target);renderer.render(postScene,postCam)}
@@ -203,5 +205,5 @@ export async function createLiveMech({canvas=document.createElement('canvas'),re
     const on=new Set(keys||[]);root.traverse(o=>{if(o.isMesh){const k=o.userData.key;o.material=on.has(k)||(k&&k.startsWith('weapon/')&&on.has('weapon'))||(k&&k.startsWith('head/')&&on.has('head'))?gHi:gMat}})}
   // reload the pose file (after the editor saves)
   const reloadPoses=async()=>{const d=await (await fetch(base+poseFile,{cache:'no-store'})).json();poses.splice(0,poses.length,...d.poses);Object.assign(data.rig.lengths,d.rig.lengths);return poses};
-  return {canvas:shared?null:canvas,W,H,SG:OY,SCALE,detail,TOE_BASE,meta,data,poses,POSE_NAMES,pose,render,times,lerpPose,renderer,skel,layout,reloadPoses,pick,highlight,setView,getView,OX,OY};
+  return {canvas:shared?null:canvas,W,H,SG:OY,SCALE,detail,TOE_BASE,meta,data,poses,POSE_NAMES,pose,render,setPalette,times,lerpPose,renderer,skel,layout,reloadPoses,pick,highlight,setView,getView,OX,OY};
 }

@@ -2,6 +2,14 @@
 // Everything is in pixel units with y pointing down (see pixelCamera), colours pass through untouched (no colour
 // management), and textures are sampled nearest so pixels stay crisp.
 import * as THREE from 'three';
+import {MH, T} from '../config';
+
+/**
+ * Depth for the world scene: things sort by their base y (further down the screen is nearer), so sprites drawn
+ * as one instanced batch (the enemy crowd) still sort per pixel against props drawn one by one. Within the
+ * pixel camera's z range (-5..15).
+ */
+export const depthZ = (baseY: number) => baseY / (MH * T) * 10;
 
 /** an orthographic camera in pixel units, y down: (left, top) is the top-left pixel corner */
 export function pixelCamera(w: number, h: number) {
@@ -65,9 +73,11 @@ export class Sprite {
     this.mesh = new THREE.Mesh(QUAD, this.mat);
     this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false;
   }
-  place(x: number, y: number, w: number, h: number) {
-    this.mesh.position.set(x, y, 0); this.mesh.scale.set(w, h, 1); this.mesh.updateMatrix();
+  place(x: number, y: number, w: number, h: number, z = 0) {
+    this.mesh.position.set(x, y, z); this.mesh.scale.set(w, h, 1); this.mesh.updateMatrix();
   }
+  /** take part in depth sorting (z from depthZ); write: also hide what's drawn behind it later */
+  depth(write: boolean) { this.mat.depthTest = true; this.mat.depthWrite = write; return this; }
   set map(t: THREE.Texture | null) { this.mat.uniforms.map.value = t; }
   set opacity(a: number) { this.mat.uniforms.opacity.value = a; }
   set flipV(f: boolean) { this.mat.uniforms.flipV.value = f ? 1 : 0; }
@@ -111,6 +121,8 @@ export class RectBatch {
     this.geo.setAttribute('iShape', new THREE.InstancedBufferAttribute(s, 1).setUsage(THREE.DynamicDrawUsage));
   }
   clear() { this.n = 0; }
+  /** sort against depth-tested sprites at z (from depthZ), without hiding what's drawn after it */
+  depth(z: number) { (this.mesh.material as THREE.Material).depthTest = true; this.mesh.position.z = z; }
   private push(x: number, y: number, w: number, h: number, r: number, g: number, b: number, a: number, shape: number) {
     if (this.n >= this.cap) this.grow(this.cap * 2);
     const i = this.n++;
@@ -131,6 +143,93 @@ export class RectBatch {
     this.geo.instanceCount = this.n;
     this.mesh.visible = this.n > 0;
   }
+}
+
+const SBATCH_VS = `attribute vec4 iRect;attribute vec4 iUv;attribute float iZ;varying vec2 vUv;
+  void main(){vUv=mix(iUv.xy,iUv.zw,position.xy);gl_Position=projectionMatrix*modelViewMatrix*vec4(iRect.xy+position.xy*iRect.zw,iZ,1.);}`;
+const SBATCH_FS = `uniform sampler2D map;varying vec2 vUv;void main(){vec4 p=texture2D(map,vUv);if(p.a<=0.)discard;gl_FragColor=p;}`;
+
+/** Growable per-instance float attributes for an instanced quad. */
+class Instanced {
+  readonly geo = new THREE.InstancedBufferGeometry();
+  private arrs: Record<string, Float32Array> = {};
+  cap = 0; n = 0;
+  constructor(private attrs: Record<string, number>, cap: number) {
+    this.geo.setAttribute('position', QUAD.getAttribute('position'));
+    this.geo.setIndex(QUAD.getIndex());
+    this.grow(cap);
+  }
+  grow(cap: number) {
+    for (const [k, size] of Object.entries(this.attrs)) {
+      const a = new Float32Array(cap * size); if (this.arrs[k]) a.set(this.arrs[k]); this.arrs[k] = a;
+      this.geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, size).setUsage(THREE.DynamicDrawUsage));
+    }
+    this.cap = cap;
+  }
+  /** the next instance's index (growing if needed) */
+  next() { if (this.n >= this.cap) this.grow(this.cap * 2); return this.n++; }
+  a(k: string) { return this.arrs[k]; }
+  upload() {
+    for (const k in this.attrs) {
+      const a = this.geo.getAttribute(k) as THREE.InstancedBufferAttribute;
+      a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true;
+    }
+    this.geo.instanceCount = this.n;
+  }
+}
+
+/**
+ * Many sprites from one texture in one instanced draw, depth-sorted (each instance carries its own z), for the
+ * enemy crowd. uv rects are given corner to corner (top-left first), so render-target atlases (stored bottom-up)
+ * pass their v already flipped.
+ */
+export class SpriteBatch {
+  readonly mesh: THREE.Mesh;
+  private ib: Instanced;
+  constructor(map: THREE.Texture, cap = 256) {
+    this.ib = new Instanced({iRect: 4, iUv: 4, iZ: 1}, cap);
+    const mat = new THREE.ShaderMaterial({vertexShader: SBATCH_VS, fragmentShader: SBATCH_FS, side: THREE.DoubleSide, uniforms: {map: {value: map}}});
+    setBlend(mat, 'normal'); mat.depthTest = true; mat.depthWrite = true;
+    this.mesh = new THREE.Mesh(this.ib.geo, mat);
+    this.mesh.frustumCulled = false;
+  }
+  get n() { return this.ib.n; }
+  clear() { this.ib.n = 0; }
+  push(x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, z: number) {
+    const i = this.ib.next(), r = this.ib.a('iRect'), u = this.ib.a('iUv');
+    r[i * 4] = x; r[i * 4 + 1] = y; r[i * 4 + 2] = w; r[i * 4 + 3] = h;
+    u[i * 4] = u0; u[i * 4 + 1] = v0; u[i * 4 + 2] = u1; u[i * 4 + 3] = v1;
+    this.ib.a('iZ')[i] = z;
+  }
+  upload() { this.ib.upload(); this.mesh.visible = this.ib.n > 0; }
+  dispose() { this.ib.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+}
+
+const STREAK_VS = `attribute vec4 iSeg;attribute vec4 iCol;attribute float iW;varying vec4 vCol;
+  void main(){vCol=iCol;vec2 a=iSeg.xy,b=iSeg.zw,d=b-a;float l=length(d);vec2 u=l>.001?d/l:vec2(1.,0.),n=vec2(-u.y,u.x);
+    vec2 p=a-u*.5+(d+u)*position.x+n*(position.y-.5)*iW;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,0.,1.);}`;
+const STREAK_FS = `varying vec4 vCol;void main(){gl_FragColor=vCol;}`;
+
+/** Line segments of a given width (projectile tracers), all in one instanced draw. Colours as in RectBatch. */
+export class StreakBatch {
+  readonly mesh: THREE.Mesh;
+  private ib: Instanced;
+  constructor(blend: Blend = 'add', cap = 4096) {
+    this.ib = new Instanced({iSeg: 4, iCol: 4, iW: 1}, cap);
+    const mat = new THREE.ShaderMaterial({vertexShader: STREAK_VS, fragmentShader: STREAK_FS, side: THREE.DoubleSide});
+    setBlend(mat, blend);
+    this.mesh = new THREE.Mesh(this.ib.geo, mat);
+    this.mesh.frustumCulled = false;
+  }
+  get n() { return this.ib.n; }
+  clear() { this.ib.n = 0; }
+  line(x0: number, y0: number, x1: number, y1: number, w: number, c: Rgba) {
+    const i = this.ib.next(), s = this.ib.a('iSeg'), col = this.ib.a('iCol');
+    s[i * 4] = x0; s[i * 4 + 1] = y0; s[i * 4 + 2] = x1; s[i * 4 + 3] = y1;
+    col[i * 4] = c[0] / 255; col[i * 4 + 1] = c[1] / 255; col[i * 4 + 2] = c[2] / 255; col[i * 4 + 3] = c[3];
+    this.ib.a('iW')[i] = w;
+  }
+  upload() { this.ib.upload(); this.mesh.visible = this.ib.n > 0; }
 }
 
 export type Rgba = readonly [number, number, number, number];

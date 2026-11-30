@@ -14,6 +14,8 @@ export interface LiveMechHandle {
   meta: any; data: any; poses: any[]; POSE_NAMES: string[]; times: number[];
   pose(yawDeg: number, pose: any, head: string, weapon: string): void;
   render(target?: THREE.WebGLRenderTarget | null): void;
+  /** repaint with a full palette (one 5-colour ramp per material, like meta.palette); null restores the mech's own */
+  setPalette(ramps: string[][] | null): void;
   lerpPose(a: any, b: any, t: number): any;
   renderer: THREE.WebGLRenderer;
   [key: string]: any;

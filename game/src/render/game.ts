@@ -8,18 +8,23 @@
 import * as THREE from 'three';
 import {MH, MW, SF, SG, T, VH, VW, k} from '../config';
 import {hash} from '../rng';
+import type {Crowd, CrowdFx} from '../sim/crowd';
 import {speed, type MechEvent, type MechState} from '../sim/mech';
 import type {World, WorldObj} from '../sim/world';
 import type {CityArt} from './art';
-import {RectBatch, Sprite, hex, pixelCamera, pixelTarget, pixelTexture, type Rgba} from './gl';
+import {CrowdRenderer} from './crowd';
+import {RectBatch, Sprite, depthZ, hex, pixelCamera, pixelTarget, pixelTexture, type Rgba} from './gl';
 import type {HeronAnim} from './heronAnim';
 
 export interface LiveMech {
   W: number; H: number; meta: any; poses: any[]; lerpPose: (a: any, b: any, t: number) => any;
   pose: (yaw: number, A: any, head: string, weapon: string) => void;
   render: (target?: THREE.WebGLRenderTarget | null) => void;
+  setPalette: (ramps: string[][] | null) => void;
 }
 export interface DrawOptions { liveOn: boolean; stepOn: boolean; animFps: number; reduce: boolean }
+/** the enemy crowd to draw: a is how far between the last two ticks to show; fx its effect events since last frame */
+export interface CrowdView { crowd: Crowd; fx: CrowdFx; a: number }
 
 const AMB = 0x6a9a9c;
 const C = {
@@ -71,6 +76,9 @@ export class GameRenderer {
   private GW = k(3000);
   private shake = 0; private camLX = 0; private camLY = 0;
   camX = 0; camY = 0;
+  readonly crowd: CrowdRenderer;
+  /** last frame's draw calls and triangles, over every pass */
+  stats = {calls: 0, tris: 0};
 
   constructor(canvas: HTMLCanvasElement, private w: World, art: CityArt) {
     THREE.ColorManagement.enabled = false;
@@ -78,6 +86,7 @@ export class GameRenderer {
     this.gl.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.gl.setPixelRatio(1); this.gl.setSize(VW, VH, false);
     this.gl.autoClear = false;
+    this.gl.info.autoReset = false;
     // ground
     const ground = new Sprite(pixelTexture(art.ground)); ground.place(0, 0, MW * T, MH * T); ground.mesh.renderOrder = -1e9;
     this.worldScene.add(ground.mesh);
@@ -87,7 +96,7 @@ export class GameRenderer {
     [...w.objs, w.mast].forEach((o, i) => {
       const a = art.sprites.get(o); if (!a) return;
       const s = new Sprite(tex(a[0].img)), x = Math.round(o.x) + a[0].ox, y = Math.round(o.y) + a[0].oy;
-      s.place(x, y, a[0].img.width, a[0].img.height); s.mesh.renderOrder = o.by + i * 1e-7;
+      s.place(x, y, a[0].img.width, a[0].img.height, depthZ(o.by)); s.mesh.renderOrder = o.by + i * 1e-7; s.depth(true);
       this.worldScene.add(s.mesh);
       this.placed.push({o, s, x, y, w: a[0].img.width, h: a[0].img.height, frames: a.map(f => tex(f.img))});
     });
@@ -96,7 +105,8 @@ export class GameRenderer {
     this.fires = w.objs.filter(o => o.k === 'fire');
     this.lights = art.lights;
     // the mech and its afterimages
-    for (let i = 0; i < 40; i++) { const g = new Sprite(null); g.mesh.visible = false; this.ghostS.push(g); this.worldScene.add(g.mesh); }
+    for (let i = 0; i < 40; i++) { const g = new Sprite(null).depth(false); g.mesh.visible = false; this.ghostS.push(g); this.worldScene.add(g.mesh); }
+    this.mechS.depth(true);
     this.mechS.mesh.visible = false; this.worldScene.add(this.mechS.mesh, this.heronFx.mesh);
     this.dustB.mesh.renderOrder = 1e9; this.worldScene.add(this.dustB.mesh);
     // light map and compositing
@@ -104,6 +114,7 @@ export class GameRenderer {
     const comp = new Sprite(this.lightRT.texture, 'multiply', true); comp.place(0, 0, VW, VH); this.compScene.add(comp.mesh);
     this.addScene.add(this.addB.mesh);
     this.overScene.add(this.overB.mesh);
+    this.crowd = new CrowdRenderer(this.gl, this.worldScene, this.addScene);
     // ambient particles and parallax layers
     for (let i = 0; i < 230; i++) this.ash.push({x: Math.random() * VW * 1.4, y: Math.random() * VH * 1.4, z: .5 + Math.random(), s: Math.random() * 6});
     for (let i = 0; i < 5; i++) this.fogs.push({x: Math.random() * k(900), y: Math.random() * k(700), w: k(160) + Math.random() * k(180), h: k(40) + Math.random() * k(40)});
@@ -111,7 +122,10 @@ export class GameRenderer {
   }
   private lights: CityArt['lights'];
 
-  setSheet(img: HTMLImageElement) { this.sheet = pixelTexture(img); this.sheetW = img.naturalWidth; this.sheetH = img.naturalHeight; }
+  setSheet(img: HTMLImageElement) {
+    this.sheet = pixelTexture(img); this.sheetW = img.naturalWidth; this.sheetH = img.naturalHeight;
+    this.crowd.setSheet(this.sheet, this.sheetW, this.sheetH);
+  }
 
   /** live frames go into a ring of render targets shared with the live mech renderer */
   attachLive() { for (let i = 0; i < LIVE_SLOTS; i++) this.slots.push(pixelTarget(SF, SF)); }
@@ -120,8 +134,9 @@ export class GameRenderer {
    * Draw one frame. m: the mech state to show (positions interpolated between ticks); events: what happened in the
    * ticks since the last frame; dt: real frame time; t: seconds since start; now: performance.now().
    */
-  draw(m: MechState, anim: HeronAnim, events: MechEvent[], live: LiveMech | null, dt: number, t: number, now: number, o: DrawOptions) {
+  draw(m: MechState, anim: HeronAnim, events: MechEvent[], live: LiveMech | null, dt: number, t: number, now: number, o: DrawOptions, cv?: CrowdView) {
     const {reduce} = o, gl = this.gl, spd = speed(m);
+    gl.info.reset();
     // ---- effects that react to the simulation ----
     for (const e of events) {
       if (e.type === 'quickBoost') {
@@ -174,7 +189,7 @@ export class GameRenderer {
     // the mech: shadow, exhaust, afterimages, body; sorted with the props by its base y
     const X = Math.round(m.x), Y = Math.round(m.y), base = m.y + 5e-4;
     const alt = Math.round(m.hov + m.z), sw = Math.max(k(6), k(15) - alt * .2) | 0;
-    const fx = this.heronFx; fx.clear(); fx.mesh.renderOrder = base;
+    const fx = this.heronFx; fx.clear(); fx.mesh.renderOrder = base; fx.depth(depthZ(base));
     fx.fill(X - sw, Y - 1, sw * 2, k(3), C.shadow); fx.fill(X - sw + k(3), Y - 2, sw * 2 - k(6), k(5), C.shadow);
     for (const e of this.exh) {
       const ex = Math.round(e.x), ey = Math.round(e.y - e.z!), i = e.life > .34 ? 0 : e.life > .18 ? 1 : 2, s2 = [k(3), 2, 1][i];
@@ -186,13 +201,13 @@ export class GameRenderer {
       const gh = this.ghosts[i]; g.mesh.visible = !!gh && haveArt && (gh.slot >= 0 ? this.slots.length > 0 : !!this.sheet);
       if (!g.mesh.visible) return;
       g.opacity = Math.max(0, gh.l / .22) * .35; g.mesh.renderOrder = base + 1e-5 + i * 1e-6;
-      g.place(Math.round(gh.x) - SF / 2, Math.round(gh.y - SG - gh.z), SF, SF);
+      g.place(Math.round(gh.x) - SF / 2, Math.round(gh.y - SG - gh.z), SF, SF, depthZ(gh.y));
       if (gh.slot >= 0) { g.map = this.slots[gh.slot].texture; g.flipV = true; g.frame(0, 0, 1, 1, 1, 1); }
       else { g.map = this.sheet; g.flipV = false; g.frame(gh.p * SF, gh.d * SF, SF, SF, this.sheetW, this.sheetH); }
     });
     this.mechS.mesh.visible = haveArt;
     this.mechS.mesh.renderOrder = base + 2e-4;
-    this.mechS.place(X - SF / 2, Y - SG - alt, SF, SF);
+    this.mechS.place(X - SF / 2, Y - SG - alt, SF, SF, depthZ(base));
     if (useLive) { this.mechS.map = this.slots[this.slot].texture; this.mechS.flipV = true; this.mechS.frame(0, 0, 1, 1, 1, 1); }
     else if (this.sheet) { this.mechS.map = this.sheet; this.mechS.flipV = false; this.mechS.frame(anim.pose * SF, m.dir * SF, SF, SF, this.sheetW, this.sheetH); }
     // dust puffs
@@ -225,7 +240,6 @@ export class GameRenderer {
     { const x = m.x - camX, y = m.y - camY - k(4), b = m.boost ? 1.6 : 1; for (let s = 0; s < 3; s++) lb.ellipse(x, y, (k(46) - s * k(13)) * b, (k(26) - s * k(8)) * b, [110, 190, 255, .15 * b]); }
     const bOn = (t % 2.2) < .25 && !reduce || reduce, MX = this.w.mast.x, MY = this.w.mast.y;
     if (bOn) lb.ellipse(MX - camX, MY - camY - k(30), k(26), k(26), C.beacon);
-    lb.upload();
 
     // ---- additive: hot light cores, the beacon, embers rising from fires ----
     const ab = this.addB; ab.clear();
@@ -241,6 +255,9 @@ export class GameRenderer {
       if (x >= 0 && y >= 0 && x < VW && y < VH) ab.fill(x, y, 1, 1, e.life > .6 ? C.ember[0] : C.ember[1]);
     }
     this.embers = this.embers.filter(e => e.life > 0);
+    // the enemy crowd: its sprites (baking new builds as they appear), shots, sparks and their lights
+    if (cv) this.crowd.draw(cv.crowd, cv.fx, cv.a, camX, camY, t, dt, live, useLive, lb, ab);
+    lb.upload();
     ab.upload();
 
     // ---- overlay: fog band (parallax 0.6), ash (by depth), foreground girders and cables (1.35), speed lines ----
@@ -279,6 +296,7 @@ export class GameRenderer {
     gl.render(this.compScene, this.screen.cam);
     gl.render(this.addScene, this.screen.cam);
     gl.render(this.overScene, this.screen.cam);
+    this.stats.calls = gl.info.render.calls; this.stats.tris = gl.info.render.triangles;
   }
 }
 

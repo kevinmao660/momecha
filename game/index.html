@@ -22,6 +22,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 .hint.off{opacity:0}
 .spd{position:absolute;right:clamp(10px,2.2vw,22px);bottom:clamp(8px,2vw,16px);font-size:clamp(11px,1.3vw,13px);color:#9fc2bd;text-align:right;font-variant-numeric:tabular-nums}.spd b{color:#e8f6ff;font-size:clamp(14px,1.9vw,20px)}.spd.ab b{color:#7cc4ff}
 .ver{position:absolute;left:50%;top:clamp(8px,1.6vw,14px);transform:translateX(-50%);font-size:clamp(10px,1.2vw,12px);color:#9fc2bd;background:#06111499;padding:2px 8px;border-radius:999px;letter-spacing:.04em}
+.perf{position:absolute;left:clamp(10px,2.2vw,22px);top:clamp(52px,6.5vw,70px);margin:0;font:clamp(10px,1.1vw,12px)/1.45 ui-monospace,Menlo,monospace;color:#cfe2de;background:#061114cc;padding:6px 9px;border-radius:6px;white-space:pre}
 .coords{position:absolute;left:clamp(10px,2.2vw,22px);bottom:clamp(8px,2vw,16px);font-size:clamp(10px,1.2vw,12px);color:#7fa7a1}
 @media(prefers-reduced-motion:reduce){.hint{transition:none}}
 </style></head><body>
@@ -32,6 +33,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rend
 <div class="ap">AP 8,620<i></i></div>
 <div class="ver" id="ver"></div>
 <div class="coords" id="coords"></div>
+<pre class="perf" id="perf" hidden></pre>
 <div class="hint" id="hint">WASD / arrows to boost · Shift to quick boost · Space to take off or land · click to fly there · L: live 3D / sprites · P: stepped / smooth · [ ]: animation rate</div>
 <div class="spd" id="spd"></div>
 </div></div>

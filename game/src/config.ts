@@ -1,6 +1,6 @@
 // Shared constants. Bump VERSION on every change to the game or its sprite sheet (patch for tweaks, minor for
 // features); it shows top centre so the owner can see which build is running.
-export const VERSION = '0.11.1';
+export const VERSION = '0.12.0';
 
 // Scale: about 6.3 px per metre (K = 1.375 x the original 4.6). Sizes are written in the original pixel units and
 // passed through k(), so proportions hold; 1-px lines stay 1 px.

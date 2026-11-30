@@ -27,6 +27,8 @@ export interface World {
   isRoadX: (x: number) => boolean; isRoadY: (y: number) => boolean;
   /** does a mech at (x, y) hit something? Flying mechs (air) clear low blockers but not buildings. */
   hits: (x: number, y: number, air: boolean) => boolean;
+  /** is the point (x, y) inside a building (or off the map)? What stops projectiles. */
+  solid: (x: number, y: number) => boolean;
 }
 
 export function genWorld(rng: Rng): World {
@@ -119,14 +121,37 @@ export function genWorld(rng: Rng): World {
   for (const o of objs) if (o.k === 'bld' && Math.hypot(o.x - FX, o.y - FY) < k(520) && (!tallest || o.h! > tallest.h!)) tallest = o;
   const mast: WorldObj = {k: 'tower', x: tallest!.x + tallest!.w! / 2 | 0, y: tallest!.y + k(10), by: tallest!.by + 1};
 
+  // blockers bucketed by tile, each grown by a mech's half-size, so a query looks at one cell instead of every blocker
+  const cellStart = new Int32Array(MW * MH + 1), cellOf: number[][] = Array.from({length: MW * MH}, () => []);
+  blockers.forEach((b, i) => {
+    const x0 = Math.max(0, Math.floor((b.x - k(9)) / T)), x1 = Math.min(MW - 1, Math.floor((b.x + b.w + k(9)) / T));
+    const y0 = Math.max(0, Math.floor((b.y - k(2)) / T)), y1 = Math.min(MH - 1, Math.floor((b.y + b.h + k(5)) / T));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) cellOf[y * MW + x].push(i);
+  });
+  for (let c = 0; c < MW * MH; c++) cellStart[c + 1] = cellStart[c] + cellOf[c].length;
+  const cellItems = new Int32Array(cellStart[MW * MH]);
+  cellOf.forEach((l, c) => cellItems.set(l, cellStart[c]));
+  const cell = (x: number, y: number) => Math.min(MH - 1, Math.max(0, Math.floor(y / T))) * MW + Math.min(MW - 1, Math.max(0, Math.floor(x / T)));
+
   const hits = (x: number, y: number, air: boolean) => {
     if (x < k(10) || y < k(8) || x > MW * T - k(10) || y > MH * T - k(4)) return true;
-    for (const b of blockers) {
+    const c = cell(x, y);
+    for (let j = cellStart[c], e = cellStart[c + 1]; j < e; j++) {
+      const b = blockers[cellItems[j]];
       if (air && b.s) continue;
       if (x + k(9) > b.x && x - k(9) < b.x + b.w && y + k(2) > b.y && y - k(5) < b.y + b.h) return true;
     }
     return false;
   };
-  return {tile, objs, blockers, lights, route, start: {x: FX, y: FY + k(52)}, fountain: {x: FX, y: FY}, mast, isRoadX, isRoadY, hits};
+  const solid = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= MW * T || y >= MH * T) return true;
+    const c = cell(x, y);
+    for (let j = cellStart[c], e = cellStart[c + 1]; j < e; j++) {
+      const b = blockers[cellItems[j]];
+      if (!b.s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return true;
+    }
+    return false;
+  };
+  return {tile, objs, blockers, lights, route, start: {x: FX, y: FY + k(52)}, fountain: {x: FX, y: FY}, mast, isRoadX, isRoadY, hits, solid};
 }
 
