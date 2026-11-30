@@ -5,10 +5,12 @@ Web-first, online open-world pixel mech game: EVE-style fitting and markets, Sta
 Players assemble their mechs from frame parts (helmet, hull/core, arms, legs, back) plus modules in high / mid / low slots, so any part combination must work in game. The helmet's rarity sets CPU, the hull's sets power.
 
 ## Stack
-- Client: TypeScript + Vite, web-first; world on a 2D canvas, mechs live in 3D (Three.js) with a pixel look. No Phaser (decided 2026-11-29). Maps may move to Tiled.
+- Client: TypeScript + Vite, web-first; one Three.js WebGL renderer draws everything (decided 2026-11-29): the world as quads under a fixed orthographic camera, mechs live in 3D with a pixel look into off-screen textures drawn into the world, lighting as a shader pass. The prototype still uses a 2D canvas plus a separate WebGL canvas for the mech; that goes in the TypeScript port. No Phaser. Maps may move to Tiled.
+- Built for crowds (tons of enemies, drones, projectiles on screen): no GPU-to-CPU copies, live mechs render colour plus depth and re-render only on a pose step or facing change, enemy mech builds baked to sprites in the browser on first sight (player and bosses stay live), enemies and projectiles as pooled data drawn instanced, flow-field enemy AI, spatial hashing, fixed sim tick, small download with assets loaded as needed. Details in `docs/tech.md`.
 - Art pipeline stays in Python (`art/`): mechs are 3D models built from parts and rendered to pixel sprites. Don't hand-draw mech frames; change poses/parts and re-render.
 - Mechs render live in the browser as 3D meshes (decided: keep the 3D parts); the pre-rendered sprite sheet is the reference look. `prototype/spike3d.html` compares the two.
-- Multiplayer later (TypeScript server, Postgres): server owns game state, clients send inputs only. Design game logic so it can run server-side (keep simulation separate from rendering).
+- Single player first (decided 2026-11-29): the first release is a single-player website game with no server, static files only (sim in the browser, catalog as static data, saves in IndexedDB, NPC trader instead of markets), but the player fights tons of AI enemy mechs built from parts, so crowd performance matters from day one. Enemy AI sends the same inputs a player does through the same simulation. Still treat the simulation as the authority: inputs in, state out, rendering only reads it.
+- Multiplayer later (TypeScript server over plain WebSockets with our own fixed-tick sim and interest management, Postgres): server owns game state, clients send inputs only. Design game logic so it can run server-side (keep simulation separate from rendering).
 
 ## Design rules (from the owner's feedback)
 - All designs are original. Armored Core is a structural reference only: never copy specific AC parts, names, emblems or art.

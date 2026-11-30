@@ -12,7 +12,7 @@ Mechs can fly over low obstacles (cars, lamps, rubble) but not over buildings, s
 
 ## What's in the world
 
-- **NPC enemies** to fight and loot (what they look like is still open).
+- **AI enemy mechs** to fight and loot, built from the same parts as the player's, and lots of them at once. Other enemy types (drones, something alien) are still open.
 - **Other players** to fight; how risky PvP and loss are is still open.
 - **Wrecks and chests** that drop tiered loot.
 - **Markets** for trading items between players, EVE style. They need multiplayer; a single-player build would use an NPC trader.

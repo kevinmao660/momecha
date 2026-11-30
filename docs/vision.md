@@ -4,6 +4,8 @@
 
 An online, open-world mech game in pixel art. You pilot a mech you built yourself from parts, explore a large world, fight NPCs and other players, and trade on markets. Think EVE Online's fitting and economy, Stardew Valley's pixel art and fixed camera, and Armored Core's way of presenting mechs, in an original world.
 
+The first release is single player on the website, with an NPC trader in place of player markets; the online game grows from it (see [tech.md](tech.md#single-player-first-decided-2026-11-29)).
+
 ## The hook: endless, AI-generated loot
 
 Every enemy kill, wreck and chest can drop parts from a rarity tier, and each tier holds a huge catalog of AI-generated weapons, modules and frame parts. In most games (Genshin, for example) you keep finding the same handful of weapons. Here a drop is very often something you haven't seen, and every item has CPU and power costs, so each find is also a fitting puzzle: can my mech run this, and what do I give up?
