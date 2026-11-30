@@ -18,8 +18,8 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let liveOn = qs.get('live') !== '0';
 // stepped animation (the pixel-art look): the live mech re-poses at animFps and faces 16 directions, like drawn
 // frames; movement, camera, effects and lighting stay at full frame rate. P toggles, [ and ] change the rate.
-const FPS_STEPS = [6, 8, 10, 12, 15, 20, 24, 30];
-let stepOn = qs.get('step') !== '0', animFps = FPS_STEPS.includes(+qs.get('afps')!) ? +qs.get('afps')! : 12;
+const FPS_STEPS = [6, 8, 10, 12, 15, 20, 24, 30, 60];
+let stepOn = qs.get('step') !== '0', animFps = FPS_STEPS.includes(+qs.get('afps')!) ? +qs.get('afps')! : 60;
 const showVer = () => { $('ver').textContent = 'v' + VERSION + (liveOn ? ' · live 3D' + (stepOn ? ` · stepped ${animFps} fps` : ' · smooth') : ' · sprites'); };
 showVer();
 

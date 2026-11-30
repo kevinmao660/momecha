@@ -20,7 +20,7 @@ Players assemble their mechs from frame parts (helmet, hull/core, arms, legs, ba
 - Both knees bend the same way (`matchKnees`); a mismatched leg reads as broken.
 - Heron (`specs/ac_heron.json`, reverse-joint legs, raptor head) is the hero mech and its study stance is the approved look.
 - Mechs never walk. They hover-skate on thrusters or fly, fast, with inertia.
-- Stepped animation for the pixel look: the game runs at full frame rate, but the live mech re-poses only ~12 times a second and faces 16 directions, like drawn frames (P toggles smooth, [ ] change the rate). Don't lower the game's own frame rate.
+- Stepped animation: the game runs at full frame rate; the live mech re-poses 60 times a second by default (owner raised it from 12 on 2026-11-29) and faces 16 directions (P toggles smooth facing, [ ] change the pose rate: 6-30 or 60). Don't lower the game's own frame rate.
 - Animation: the torso leads and the legs follow. Whenever moving or flying the feet are set wide (about the idle stance width, spreading as they sweep back; v0.3.0 was too wide). In flight the body pitches near horizontal and the legs spread widest and hold still (no flutter). While moving or flying (not fighting) the rifle hangs at the side, angled down and back, trailing behind in flight; aiming poses come with combat. Standing uses the angled 3/4 study stance with staggered feet, never a stiff straight front-on pose.
 
 ## Scale and look
